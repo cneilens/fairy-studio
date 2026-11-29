@@ -20,10 +20,6 @@ function put(fr: Uint8Array, rows: string[], x: number, y: number, map: Record<s
   return fr;
 }
 
-function disc(fr: Uint8Array, cx: number, cy: number, r: number, c: number) {
-  for (let y = 0; y < ART_H; y++) for (let x = 0; x < ART_W; x++) if (Math.hypot(x - cx, y - cy) <= r) fr[at(x, y)] = c;
-}
-
 function line(fr: Uint8Array, x0: number, y0: number, x1: number, y1: number, c: number) {
   const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 2 || 1;
   for (let k = 0; k <= n; k++) set(fr, x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n, c);
@@ -173,19 +169,17 @@ const SLEIGH_DEER = [
   'O........O.',
 ];
 
-/** Santa's sleigh and reindeer flying past a full moon, seen as a silhouette where they cross it. */
-function sleighMoon(f: number, fr: Uint8Array) {
+/** Santa's sleigh and reindeer flying across a starry sky, leaving a trail of sparkles. */
+function sleighFlight(f: number, fr: Uint8Array) {
   stars(fr, 12, 18, f, [WHITE]);
-  const cx = 9.5, cy = 8.5, r = 7.2;
-  disc(fr, cx, cy, r, Y);
-  const x = f - 25, y = 4 + Math.round(Math.sin(f / 4) * 1.5);
-  const sprite = put(put(blank(), SLEIGH, x, y + 1), SLEIGH_DEER, x + 13, y);
-  line(sprite, x + 11, y + 6, x + 19, y + 4, Y);
-  sprite.forEach((c, i) => {
-    if (c === OFF) return;
-    const x = i % ART_W, y = Math.floor(i / ART_W);
-    fr[i] = Math.hypot(x - cx, y - cy) <= r ? OFF : c;
-  });
+  const x = f - 25, y = 5 + Math.round(Math.sin(f / 4) * 1.5);
+  for (let k = 1; k <= 4; k++) {
+    const tx = x - k * 2, ty = y + 9 + Math.round(Math.sin((f - k * 2) / 4) * 1.5);
+    if ((f + k) % 2 === 0) set(fr, tx, ty, k % 2 ? Y : WHITE);
+  }
+  put(fr, SLEIGH, x, y + 1);
+  put(fr, SLEIGH_DEER, x + 13, y);
+  line(fr, x + 11, y + 6, x + 19, y + 4, Y);
 }
 
 // ---------------------------------------------------------------- reindeer
@@ -841,7 +835,7 @@ export const EXTRA_CHRISTMAS: CurtainExample[] = [
   { id: 'c-xmas-x-noel', theme: 'christmas', name: '“Noel”', animated: false, fps: 1, frames: () => [noel()] },
 
   { id: 'c-xmas-x-santa-wave', theme: 'christmas', name: 'Santa waving', animated: true, fps: 4, frames: () => anim(8, santaWaving) },
-  { id: 'c-xmas-x-sleigh', theme: 'christmas', name: "Santa's sleigh across the moon", animated: true, fps: 8, frames: () => anim(46, sleighMoon) },
+  { id: 'c-xmas-x-sleigh', theme: 'christmas', name: "Santa's sleigh flying across the sky", animated: true, fps: 8, frames: () => anim(46, sleighFlight) },
   { id: 'c-xmas-x-chimney', theme: 'christmas', name: 'Santa down the chimney', animated: true, fps: 5, frames: () => anim(28, chimney) },
   { id: 'c-xmas-x-rudolph-nose', theme: 'christmas', name: "Rudolph's glowing nose", animated: true, fps: 3, frames: () => anim(16, rudolph) },
   { id: 'c-xmas-x-reindeer-fly', theme: 'christmas', name: 'Flying reindeer', animated: true, fps: 6, frames: () => anim(36, reindeerFlying) },
