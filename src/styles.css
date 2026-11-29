@@ -124,3 +124,5 @@ pre.log { background: #07070c; border-radius: 8px; padding: 10px; font-size: 0.7
 .library.vendor .design b { font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 canvas.preview.tree { max-width: 360px; aspect-ratio: 360 / 400; margin: 0 auto; }
 code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; font-size: 0.85em; }
+.library.examples { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.library.examples canvas.preview.tree { max-width: 100%; }

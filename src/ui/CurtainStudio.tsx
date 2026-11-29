@@ -38,6 +38,7 @@ import {
 import { ImageImport } from './ImageImport';
 import { TextPanel } from './TextPanel';
 import { BuiltIn } from './StarStudio';
+import { CurtainExamples } from './Examples';
 
 type Tool = 'brush' | 'eraser' | 'fill' | 'picker' | 'line' | 'rect' | 'rectFill';
 const TOOLS: [Tool, string, string][] = [
@@ -275,7 +276,7 @@ export function CurtainStudio() {
   const d = useDevice('curtain');
   useStore(profiles);
   const s = useStore(editor);
-  const [tab, setTab] = useState<'draw' | 'image' | 'text' | 'builtin'>('draw');
+  const [tab, setTab] = useState<'draw' | 'image' | 'text' | 'builtin' | 'examples'>('draw');
   const [tool, setTool] = useState<Tool>('brush');
   const [colour, setColour] = useState(0);
   const [brush, setBrush] = useState(1);
@@ -333,6 +334,7 @@ export function CurtainStudio() {
             ['draw', '🎨 Draw & animate'],
             ['image', '🖼 Picture or GIF'],
             ['text', '🔤 Text'],
+            ['examples', '🎁 Examples'],
             ['builtin', '✨ Built-in effects'],
           ] as const
         ).map(([k, l]) => (
@@ -344,6 +346,7 @@ export function CurtainStudio() {
       {tab === 'image' && <ImageImport onDone={() => setTab('draw')} />}
       {tab === 'text' && <TextPanel onDone={() => setTab('draw')} />}
       {tab === 'builtin' && <BuiltIn role="curtain" />}
+      {tab === 'examples' && <CurtainExamples openCurtain={() => setTab('draw')} />}
       {tab === 'draw' && (
         <div class="split">
           <div class="main">

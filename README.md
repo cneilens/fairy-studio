@@ -14,6 +14,7 @@ Fairy Studio is a web app for controlling Hello Fairy Bluetooth LED lights, such
 | Curtain: sending | **Upload** stores the design on the light, so it keeps playing after you disconnect. **Play live** streams any number of frames at any speed while the tab is open. **Paint directly** shows each brush stroke on the curtain as you draw. |
 | Built-in patterns (both lights) | Browse every pattern number, set brightness and speed, name the patterns you like, mark favourites and tour through them automatically. |
 | Stars: custom patterns | Chase, stripes, rainbow, twinkle, alternate, colour cycle, comet and fill, plus tree styles (cascade, spin, rise, starburst) for star-topper lights with hanging strands. Previews show the real shape. Play live or upload. |
+| Examples | Ready-made designs for Christmas, New Year, Halloween and Thanksgiving, each with a still and an animated version, for both the 20 × 20 curtain and the star tree. Play, upload, edit or save any of them. |
 | Scenes | Set the curtain and stars together with one tap, plus all on and all off. |
 | Library | Saved designs, patterns and scenes stay in the browser. Export and import them as a single JSON file. In a local copy, also the Hello Fairy app's own pictures and animations (see below). |
 | Settings | Grid size and wiring for each light, a layout test pattern, LED count with a counting aid, packet size, and a raw protocol console. |

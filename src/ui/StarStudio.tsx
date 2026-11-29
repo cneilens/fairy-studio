@@ -5,6 +5,7 @@ import { DEFAULT_PATTERN, PATTERN_KINDS, PatternKind, PatternSpec, TREE_KINDS, g
 import { DEFAULT_TREE, treeCount } from '../protocol/tree';
 import { playLive, runAction, sendBuilt, stopLive } from '../ble/lights';
 import { Role, encodeFrame, profileFor, profiles, saveDesign, updateProfile, useStore } from '../store/store';
+import { StarExamples } from './Examples';
 import { Card, ColourList, ColourPicker, NotConnected, Preview, Select, Slider, Toggle, TreePreview, useAction, useDevice } from './common';
 
 /** Browses the controller's built-in patterns; used for both the curtain and the stars. */
@@ -303,6 +304,7 @@ export function StarStudio() {
   return (
     <div class="studio">
       <SolidColour />
+      <StarExamples />
       <BuiltIn role="star" />
       <CustomPattern />
     </div>

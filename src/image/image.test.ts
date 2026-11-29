@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { CURTAIN_EXAMPLES, THEMES } from '../examples/curtain';
+import { STAR_EXAMPLES } from '../examples/star';
 import { DEFAULT_CONVERT, convertPixels, placement } from './convert';
 import { DEFAULT_PATTERN, PATTERN_KINDS, PatternKind, TREE_KINDS, generatePattern } from './patterns';
 import { OFF, WHITE } from '../protocol/colour';
@@ -59,5 +61,29 @@ describe('tree patterns', () => {
   it('keeps the star lit in the first colour while drops fall', () => {
     const [f] = generatePattern({ ...DEFAULT_PATTERN, kind: 'cascade', colours: [WHITE, 0] }, 384, tree);
     expect(Array.from(f.slice(0, 24)).every((b) => b === WHITE)).toBe(true);
+  });
+});
+
+describe('examples', () => {
+  it('builds every curtain example at 20×20 with still and animated versions per theme', () => {
+    for (const e of CURTAIN_EXAMPLES) {
+      const frames = e.frames();
+      expect(frames.length > 1, e.id).toBe(e.animated);
+      for (const f of frames) expect(f.length).toBe(400);
+    }
+    for (const t of Object.keys(THEMES)) {
+      for (const list of [CURTAIN_EXAMPLES, STAR_EXAMPLES]) {
+        const mine = list.filter((e) => e.theme === t);
+        expect(mine.some((e) => e.animated) && mine.some((e) => !e.animated), t).toBe(true);
+      }
+    }
+  });
+  it('builds every star example for the 384-LED tree', () => {
+    const tree = { topper: 24, strands: 9, perStrand: 40, topperFirst: true, strandOrder: 'down' as const };
+    for (const e of STAR_EXAMPLES) {
+      const frames = e.frames(tree);
+      expect(frames.length > 1, e.id).toBe(e.animated);
+      for (const f of frames) expect(f.length).toBe(384);
+    }
   });
 });

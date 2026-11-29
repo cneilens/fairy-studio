@@ -2,6 +2,7 @@ import { Design, decodeFrame, deleteDesign, exportAll, importAll, library, useSt
 import { editor } from './editor';
 import { Card, Preview } from './common';
 import { VendorLibrary } from './VendorLibrary';
+import { CurtainExamples, StarExamples } from './Examples';
 import { OFF } from '../protocol/colour';
 
 function thumbFrames(d: Design) {
@@ -85,6 +86,8 @@ export function Library(p: { openCurtain: () => void }) {
           {!designs.length && <p class="hint">Nothing saved yet. Use 💾 Save in the curtain editor or the pattern designer.</p>}
         </div>
       </Card>
+      <CurtainExamples openCurtain={p.openCurtain} />
+      <StarExamples />
       <VendorLibrary openCurtain={p.openCurtain} />
     </div>
   );

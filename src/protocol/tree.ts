@@ -43,3 +43,25 @@ export function strandIndex(t: TreeLayout, strand: number, depth: number): numbe
 }
 
 export const topperIndex = (t: TreeLayout, i: number) => (t.topperFirst ? 0 : t.strands * t.perStrand) + i;
+
+/**
+ * Points spaced evenly around a five-pointed star outline (point up), for drawing the topper.
+ * Returns [x, y] offsets for a star of outer radius 1.
+ */
+export function starOutline(count: number, inner = 0.42): [number, number][] {
+  const verts: [number, number][] = Array.from({ length: 10 }, (_, k) => {
+    const r = k % 2 ? inner : 1;
+    const a = -Math.PI / 2 + (k * Math.PI) / 5;
+    return [Math.cos(a) * r, Math.sin(a) * r];
+  });
+  const seg = verts.map((v, k) => Math.hypot(verts[(k + 1) % 10][0] - v[0], verts[(k + 1) % 10][1] - v[1]));
+  const total = seg.reduce((a, b) => a + b, 0);
+  return Array.from({ length: count }, (_, i) => {
+    let d = (i / count) * total;
+    let k = 0;
+    while (d > seg[k]) d -= seg[k++];
+    const [x0, y0] = verts[k], [x1, y1] = verts[(k + 1) % 10];
+    const u = d / seg[k];
+    return [x0 + (x1 - x0) * u, y0 + (y1 - y0) * u];
+  });
+}

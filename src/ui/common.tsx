@@ -4,7 +4,7 @@ import { OFF, PALETTE, WHITE, byteToCss, MAX_HUE_BYTE } from '../protocol/colour
 import { FairyDevice } from '../ble/device';
 import { deviceFor, deviceTick, devices } from '../ble/lights';
 import { Role, useStore, profileFor } from '../store/store';
-import { TreeLayout, treePositions } from '../protocol/tree';
+import { TreeLayout, starOutline, treePositions } from '../protocol/tree';
 
 export function useDevice(role: Role): FairyDevice | undefined {
   useStore(devices);
@@ -222,15 +222,14 @@ export function TreePreview(p: { frames: ArrayLike<number>[]; tree: TreeLayout; 
     c.height = H * dpr;
     const ctx = c.getContext('2d')!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const cx = W / 2, starY = 46, ringR = 30, top = starY + ringR + 8, bottom = H - 16;
+    const cx = W / 2, starR = 40, starY = starR + 6, top = starY + starR * 0.85, bottom = H - 16;
+    const outline = starOutline(t.topper);
     const xy = pos.map((q) => {
-      if (q.part === 'topper') {
-        const a = (q.i / Math.max(1, t.topper)) * Math.PI * 2 - Math.PI / 2;
-        return [cx + Math.cos(a) * ringR, starY + Math.sin(a) * ringR];
-      }
+      if (q.part === 'topper') return [cx + outline[q.i][0] * starR, starY + outline[q.i][1] * starR];
       const spread = t.strands > 1 ? q.strand / (t.strands - 1) - 0.5 : 0;
       const d = (q.depth + 0.5) / t.perStrand;
-      return [cx + spread * (W - 40) * d, top + d * (bottom - top)];
+      const width = starR * 1.2 + (W - 40 - starR * 1.2) * d;
+      return [cx + spread * width, top + d * (bottom - top)];
     });
     let i = 0;
     const draw = () => {
@@ -244,7 +243,7 @@ export function TreePreview(p: { frames: ArrayLike<number>[]; tree: TreeLayout; 
         ctx.shadowColor = lit ? byteToCss(b) : 'transparent';
         ctx.shadowBlur = lit ? 6 : 0;
         ctx.beginPath();
-        ctx.arc(x, y, lit ? 2.6 : 1.8, 0, Math.PI * 2);
+        ctx.arc(x, y, lit ? 3 : 2, 0, Math.PI * 2);
         ctx.fill();
       });
       ctx.shadowBlur = 0;

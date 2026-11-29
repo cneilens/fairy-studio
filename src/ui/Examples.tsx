@@ -1,0 +1,180 @@
+import { useMemo, useState } from 'preact/hooks';
+import { CURTAIN_EXAMPLES, THEMES, Theme, ART_W, ART_H } from '../examples/curtain';
+import { STAR_EXAMPLES, asTree } from '../examples/star';
+import { Direction, power, uploadSequence } from '../protocol/commands';
+import { toLedOrder } from '../protocol/layout';
+import { DEFAULT_TREE, treeCount } from '../protocol/tree';
+import { playLive, sendBuilt, stopLive } from '../ble/lights';
+import { encodeFrame, profileFor, profiles, saveDesign, useStore } from '../store/store';
+import { editor, fitFrame, loadFrames } from './editor';
+import { Card, Preview, TreePreview, useAction, useDevice } from './common';
+
+type Filter = 'all' | Theme;
+
+function ThemeFilter(p: { value: Filter; onChange: (f: Filter) => void; kind: string; setKind: (k: string) => void }) {
+  return (
+    <div class="row wrap">
+      {(['all', ...Object.keys(THEMES)] as Filter[]).map((t) => (
+        <button class={`small ${p.value === t ? 'primary' : ''}`} onClick={() => p.onChange(t)}>
+          {t === 'all' ? 'All' : THEMES[t]}
+        </button>
+      ))}
+      <span class="sep" />
+      {[
+        ['all', 'Still and animated'],
+        ['still', 'Still'],
+        ['anim', 'Animated'],
+      ].map(([k, l]) => (
+        <button class={`small ${p.kind === k ? 'primary' : ''}`} onClick={() => p.setKind(k)}>
+          {l}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const matches = (e: { theme: Theme; animated: boolean }, theme: Filter, kind: string) =>
+  (theme === 'all' || e.theme === theme) && (kind === 'all' || (kind === 'anim') === e.animated);
+
+export function CurtainExamples(p: { openCurtain: () => void }) {
+  const s = useStore(editor);
+  const d = useDevice('curtain');
+  useStore(profiles);
+  const [theme, setTheme] = useState<Filter>('all');
+  const [kind, setKind] = useState('all');
+  const act = useAction();
+  const built = useMemo(
+    () => CURTAIN_EXAMPLES.map((e) => ({ ...e, built: e.frames().map((f) => fitFrame(f, ART_W, ART_H, s.width, s.height)) })),
+    [s.width, s.height],
+  );
+  const send = (frames: Uint8Array[], fps: number, live: boolean) =>
+    act.run(live ? 'Playing' : 'Uploading', async (progress) => {
+      if (!d || d.status !== 'connected') throw new Error('Connect the curtain first');
+      const l = profileFor(d.name).layout;
+      const led = frames.map((f) => toLedOrder(l, fitFrame(f, s.width, s.height, l.width, l.height)));
+      if (live) {
+        await d.send([{ data: power(true), delayMs: 80 }], { replace: true });
+        void playLive(d, led, fps, profileFor(d.name).brightness);
+      } else {
+        await sendBuilt(
+          d,
+          (max) => [{ data: power(true), delayMs: 80 }, ...uploadSequence(led, { speed: Math.min(100, fps * 12), direction: Direction.Static, brightness: 100, maxPacket: max })],
+          { replace: true, onProgress: progress },
+        );
+      }
+    });
+  return (
+    <Card title="Example curtain designs">
+      <ThemeFilter value={theme} onChange={setTheme} kind={kind} setKind={setKind} />
+      {act.view}
+      <div class="library examples">
+        {built
+          .filter((e) => matches(e, theme, kind))
+          .map((e) => (
+            <div class="design">
+              <Preview frames={e.built} width={s.width} height={s.height} fps={e.fps} />
+              <b>{e.name}</b>
+              <small>
+                {THEMES[e.theme]} · {e.animated ? `${e.built.length} frames` : 'still'}
+              </small>
+              <div class="row wrap">
+                <button
+                  class="small"
+                  onClick={() => {
+                    loadFrames(e.built, { fps: e.fps, name: e.name });
+                    p.openCurtain();
+                  }}
+                >
+                  Edit
+                </button>
+                <button class="small" disabled={!d || act.busy} onClick={() => send(e.built, e.fps, true)}>
+                  ▶ Play
+                </button>
+                <button class="small" disabled={!d || act.busy} title="Store on the curtain" onClick={() => send(e.built, e.fps, false)}>
+                  ⬆ Upload
+                </button>
+              </div>
+            </div>
+          ))}
+      </div>
+      <p class="hint">Uploading an animation stores every frame on the curtain and can take a while; Play streams it from here instantly.</p>
+    </Card>
+  );
+}
+
+export function StarExamples() {
+  const d = useDevice('star');
+  useStore(profiles);
+  const prof = d ? profileFor(d.name) : undefined;
+  const tree = d ? asTree(prof?.tree, prof?.ledCount ?? 100) : DEFAULT_TREE;
+  const [theme, setTheme] = useState<Filter>('all');
+  const [kind, setKind] = useState('all');
+  const [saved, setSaved] = useState('');
+  const act = useAction();
+  const built = useMemo(() => STAR_EXAMPLES.map((e) => ({ ...e, built: e.frames(tree) })), [JSON.stringify(tree)]);
+  return (
+    <Card title="Example star patterns">
+      <ThemeFilter value={theme} onChange={setTheme} kind={kind} setKind={setKind} />
+      {act.view}
+      <div class="library examples">
+        {built
+          .filter((e) => matches(e, theme, kind))
+          .map((e) => (
+            <div class="design">
+              <TreePreview frames={e.built} tree={tree} fps={e.fps} />
+              <b>{e.name}</b>
+              <small>
+                {THEMES[e.theme]} · {e.animated ? `${e.built.length} frames` : 'still'}
+              </small>
+              <div class="row wrap">
+                <button
+                  class="small"
+                  disabled={!d || act.busy}
+                  onClick={() =>
+                    act.run('Playing', async () => {
+                      await d!.send([{ data: power(true), delayMs: 80 }], { replace: true });
+                      void playLive(d!, e.built, e.fps, prof?.brightness ?? 80);
+                    })
+                  }
+                >
+                  ▶ Play
+                </button>
+                {!e.animated && (
+                  <button
+                    class="small"
+                    disabled={!d || act.busy}
+                    title="Store on the light"
+                    onClick={() =>
+                      act.run('Uploading', (progress) =>
+                        sendBuilt(
+                          d!,
+                          (max) => [{ data: power(true), delayMs: 80 }, ...uploadSequence(e.built, { speed: 50, direction: Direction.Static, brightness: 100, maxPacket: max })],
+                          { replace: true, onProgress: progress },
+                        ),
+                      )
+                    }
+                  >
+                    ⬆ Upload
+                  </button>
+                )}
+                <button
+                  class="small"
+                  onClick={() => {
+                    saveDesign({ name: e.name, kind: 'pattern', width: treeCount(tree), height: 1, fps: e.fps, frames: e.built.map(encodeFrame) });
+                    setSaved(e.id);
+                    setTimeout(() => setSaved(''), 1500);
+                  }}
+                >
+                  {saved === e.id ? 'Saved' : '💾 Save'}
+                </button>
+                <button class="small" disabled={!d} onClick={() => d && (stopLive(d), d.cancel())}>
+                  ■
+                </button>
+              </div>
+            </div>
+          ))}
+      </div>
+      <p class="hint">Patterns follow the star shape and wiring set in Settings.</p>
+    </Card>
+  );
+}
