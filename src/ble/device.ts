@@ -6,6 +6,16 @@ export const WRITE_CHAR = '49535343-8841-43f4-a8d4-ecbe34729bb3';
 export const NOTIFY_CHAR = '49535343-1e4d-4bd9-ba61-23c647249616';
 export const ALT_SERVICE = '5833ff01-9b8b-5191-6142-22a4536ef123';
 
+/**
+ * The tested lights don't advertise their name or main service. Each advertises its own UUID,
+ * `49535343-<name suffix, bytes swapped>-<product>-5348-9fafd205e455`, which Chrome can only
+ * match exactly. Lights not listed here can still be found with "Show all devices".
+ */
+export const ADVERTISED_SERVICES = [
+  '49535343-e228-0752-5348-9fafd205e455', // Hello Fairy-28E2 (curtain)
+  '49535343-1a8d-0253-5348-9fafd205e455', // Hello Fairy-8D1A (stars)
+];
+
 export type Status = 'disconnected' | 'connecting' | 'connected';
 
 export interface LogEntry {
@@ -58,7 +68,10 @@ export class FairyDevice extends EventTarget {
   static async request(showAll = false): Promise<FairyDevice> {
     const options: RequestDeviceOptions = showAll
       ? { acceptAllDevices: true, optionalServices: [SERVICE, ALT_SERVICE] }
-      : { filters: [{ namePrefix: 'Hello Fairy' }, { services: [SERVICE] }], optionalServices: [SERVICE, ALT_SERVICE] };
+      : {
+          filters: [{ namePrefix: 'Hello Fairy' }, { services: [SERVICE] }, ...ADVERTISED_SERVICES.map((u) => ({ services: [u] }))],
+          optionalServices: [SERVICE, ALT_SERVICE],
+        };
     return new FairyDevice(await navigator.bluetooth.requestDevice(options));
   }
 

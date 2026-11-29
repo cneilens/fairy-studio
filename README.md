@@ -21,7 +21,7 @@ Fairy Studio is a web app for controlling Hello Fairy Bluetooth LED lights, such
 ## Using it
 
 1. Close the Hello Fairy phone app. Each light accepts only one connection at a time.
-2. Open the app in Chrome or Edge and click **Connect a light**. Pick `Hello Fairy-…` in the list and repeat for each light. Alt-click shows every Bluetooth device, for lights that don't advertise their name.
+2. Open the app in Chrome or Edge and click **Connect a light**. Pick `Hello Fairy-…` in the list and repeat for each light. If a light isn't listed, use **Show all devices**; lights that don't advertise their name may appear as "Unknown or unsupported device".
 3. The app guesses which light is the curtain. You can change this in **Settings**.
 4. In **Settings**, set the curtain's grid size and press **Test layout**. The top-left corner should turn red and the bottom-right white. If they don't, change the size, wiring or mirroring and test again.
 5. For the stars, set the number of lights. **Mark every 10th light** helps you count them.

@@ -35,7 +35,12 @@ const profileExists = (name: string) => name in profiles.get();
 
 export async function addDevice(showAll = false) {
   const d = track(await FairyDevice.request(showAll));
-  await d.connect();
+  try {
+    await d.connect();
+  } catch (e) {
+    removeDevice(d);
+    throw new Error(`That device isn't a Hello Fairy light, or it's busy (close the phone app). ${(e as Error).message}`);
+  }
   return d;
 }
 

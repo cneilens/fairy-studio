@@ -33,7 +33,7 @@ Verification could only use the light's own replies. Nobody watched the lights d
 | Second service | `5833ff01-9b8b-5191-6142-22a4536ef123` (unused by the app) | Verified (present) |
 | Connections | One at a time; close the phone app first | Reported |
 
-The name in the advertisement is often missing. In that case the advertised service UUID still identifies the light. It looks like `49535343-XXXX-…-9FAFD205E455`, where `XXXX` is the name suffix with its two bytes swapped: `1A8D` for `8D1A` and `E228` for `28E2`.
+The tested lights do **not** put their name or the main service in their advertisement (verified: no local name is advertised; "Hello Fairy-…" is only known after connecting). Instead each advertises its own service UUID, `49535343-XXXX-YYYY-5348-9FAFD205E455`, where `XXXX` is the name suffix with its two bytes swapped (`1A8D` for `8D1A`, `E228` for `28E2`) and `YYYY` differs by product (`0253` stars, `0752` curtain). Chrome's device chooser can only match exact UUIDs, so the app lists these two; other lights need **Show all devices**.
 
 ## Message envelope
 

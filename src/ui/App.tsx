@@ -38,14 +38,18 @@ function DeviceChips() {
         </span>
       ))}
       {supported ? (
-        <button
-          class="primary"
-          disabled={act.busy}
-          onClick={(e) => act.run('Connecting', () => addDevice((e as MouseEvent).altKey))}
-          title="Alt-click to list every Bluetooth device"
-        >
-          ＋ Connect a light
-        </button>
+        <>
+          <button class="primary" disabled={act.busy} onClick={(e) => act.run('Connecting', () => addDevice((e as MouseEvent).altKey))}>
+            ＋ Connect a light
+          </button>
+          <button
+            disabled={act.busy}
+            title="Lists every nearby Bluetooth device. Lights may appear as “Unknown or unsupported device”."
+            onClick={() => act.run('Connecting', () => addDevice(true))}
+          >
+            Show all devices
+          </button>
+        </>
       ) : (
         <span class="status error">This browser can't use Bluetooth. Use Chrome or Edge on a Mac, PC or Android.</span>
       )}
