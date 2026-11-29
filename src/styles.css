@@ -88,10 +88,10 @@ input.big-input { font-size: 1.3rem; padding: 10px 12px; width: 100%; }
 .tool { width: 36px; height: 34px; padding: 0; font-size: 1rem; }
 .tool.on { background: var(--accent2); border-color: var(--accent2); }
 .sep { width: 1px; height: 24px; background: var(--line); margin: 0 4px; }
-canvas.pixel-canvas { width: 100%; border-radius: 10px; touch-action: none; cursor: crosshair; display: block; }
-canvas.preview { width: 100%; border-radius: 8px; display: block; }
-canvas.preview.mini { width: 72px; }
-canvas.preview.strip { width: 100%; }
+canvas.pixel-canvas { border-radius: 10px; touch-action: none; cursor: crosshair; display: block; margin: 0 auto; }
+canvas.preview { border-radius: 8px; display: block; margin: 0 auto; }
+canvas.preview.mini { max-width: 72px; }
+
 
 .timeline { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; align-items: center; }
 .thumb { padding: 3px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 0.7rem; color: var(--muted); }
@@ -122,7 +122,7 @@ pre.log { background: #07070c; border-radius: 8px; padding: 10px; font-size: 0.7
 .library.vendor { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .library.vendor .design { text-align: left; cursor: pointer; }
 .library.vendor .design b { font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-canvas.preview.tree { max-width: 360px; aspect-ratio: 360 / 400; margin: 0 auto; }
+canvas.preview.tree { width: 100%; max-width: 360px; aspect-ratio: 360 / 400; margin: 0 auto; }
 code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; font-size: 0.85em; }
 .library.examples { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
 .library.examples canvas.preview.tree { max-width: 100%; }

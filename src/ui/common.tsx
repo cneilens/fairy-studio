@@ -144,12 +144,20 @@ export function ColourList(p: { value: number[]; onChange: (v: number[]) => void
 }
 
 /** Draws a row-major grid of hue bytes as glowing LEDs. */
-export function drawGrid(c: HTMLCanvasElement, frame: ArrayLike<number>, w: number, h: number, ghost?: ArrayLike<number>) {
-  const cell = Math.max(4, Math.floor(Math.min(c.clientWidth / w, 900 / h)));
+export function drawGrid(c: HTMLCanvasElement, frame: ArrayLike<number>, w: number, h: number, ghost?: ArrayLike<number>, maxHeight = 640) {
+  // Size from the space available, and set both CSS dimensions so the canvas is never stretched:
+  // otherwise LEDs drawn on screen and the grid used for clicks drift apart.
+  const parent = c.parentElement;
+  const cs = parent ? getComputedStyle(parent) : undefined;
+  const avail = parent ? parent.clientWidth - parseFloat(cs!.paddingLeft) - parseFloat(cs!.paddingRight) : c.clientWidth;
+  const fixed = parseFloat(getComputedStyle(c).maxWidth);
+  const width = Number.isFinite(fixed) ? Math.min(avail, fixed) : avail;
+  const cell = Math.max(2, Math.min(width / w, maxHeight / h));
   const dpr = window.devicePixelRatio || 1;
-  c.width = w * cell * dpr;
-  c.height = h * cell * dpr;
+  c.style.width = `${w * cell}px`;
   c.style.height = `${h * cell}px`;
+  c.width = Math.round(w * cell * dpr);
+  c.height = Math.round(h * cell * dpr);
   const ctx = c.getContext('2d')!;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#07070c';

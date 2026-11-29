@@ -107,8 +107,9 @@ function PixelCanvas(p: { tool: Tool; colour: number; setColour: (b: number) => 
 
   const at = (e: PointerEvent): [number, number] => {
     const r = ref.current!.getBoundingClientRect();
-    const cell = r.width / s.width;
-    return [Math.floor((e.clientX - r.left) / cell), Math.floor((e.clientY - r.top) / cell)];
+    const x = Math.floor(((e.clientX - r.left) / r.width) * s.width);
+    const y = Math.floor(((e.clientY - r.top) / r.height) * s.height);
+    return [Math.max(0, Math.min(s.width - 1, x)), Math.max(0, Math.min(s.height - 1, y))];
   };
   const stamp = (pts: [number, number][]): [number, number][] => {
     if (p.brush === 1) return pts;
