@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { DEFAULT_CURTAIN_LAYOUT, Layout } from '../protocol/layout';
 import { DEFAULT_TREE, TreeLayout, treeCount } from '../protocol/tree';
-import { SceneEncoding, TextMode, Direction } from '../protocol/commands';
+import { TextMode, Direction } from '../protocol/commands';
 import { PatternSpec } from '../image/patterns';
 import { fromHex, toHex } from '../protocol/frame';
 
@@ -56,11 +56,7 @@ export interface Profile {
   ledCount: number;
   /** Star topper + strands shape; when set, ledCount follows it. */
   tree?: TreeLayout;
-  sceneEncoding: SceneEncoding;
   packet: 'auto' | 'small' | 'large';
-  maxScene: number;
-  sceneNames: Record<number, string>;
-  favourites: number[];
   brightness: number;
   speed: number;
   /** Bumped when defaults change so older saved profiles can be upgraded once. */
@@ -82,11 +78,7 @@ export function defaultProfile(name: string, model?: string): Profile {
     layout: { ...DEFAULT_CURTAIN_LAYOUT },
     ledCount: role === 'star' ? treeCount(DEFAULT_TREE) : 400,
     tree: role === 'star' ? { ...DEFAULT_TREE } : undefined,
-    sceneEncoding: 'wide',
     packet: 'auto',
-    maxScene: role === 'star' ? 60 : 109,
-    sceneNames: {},
-    favourites: [],
     brightness: 80,
     speed: 50,
     version: PROFILE_VERSION,
@@ -148,7 +140,6 @@ export function deleteDesign(id: string) {
 export type LightAction =
   | { type: 'off' }
   | { type: 'colour'; hue: number; saturation: number; brightness: number }
-  | { type: 'builtin'; scene: number; brightness: number; speed: number }
   | { type: 'design'; designId: string; play: 'upload' | 'live'; speed: number; direction: Direction; brightness: number }
   | { type: 'text'; text: string; mode: TextMode; colours: number[]; speed: number; brightness: number };
 

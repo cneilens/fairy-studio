@@ -8,8 +8,6 @@ import {
   enterLive,
   livePixels,
   power,
-  scene,
-  sceneSpeed,
   solidHsv,
   textSequence,
   uploadSequence,
@@ -166,18 +164,6 @@ export async function runAction(d: FairyDevice, a: LightAction) {
         ],
         { replace: true },
       );
-    case 'builtin': {
-      const enc = profileFor(d.name).sceneEncoding;
-      return sendBuilt(
-        d,
-        () => [
-          { data: power(true), delayMs: 80 },
-          { data: scene(a.scene, a.brightness, a.speed, enc), delayMs: 80 },
-          ...(enc === 'wide' ? [{ data: sceneSpeed(a.speed), delayMs: 50 }] : []),
-        ],
-        { replace: true },
-      );
-    }
     case 'text':
       return sendBuilt(
         d,

@@ -1,7 +1,6 @@
 import { Design, decodeFrame, deleteDesign, exportAll, importAll, library, useStore } from '../store/store';
 import { editor } from './editor';
 import { Card, Preview } from './common';
-import { VendorLibrary } from './VendorLibrary';
 import { CurtainExamples, StarExamples } from './Examples';
 import { OFF } from '../protocol/colour';
 
@@ -88,7 +87,6 @@ export function Library(p: { openCurtain: () => void }) {
       </Card>
       <CurtainExamples openCurtain={p.openCurtain} />
       <StarExamples />
-      <VendorLibrary openCurtain={p.openCurtain} />
     </div>
   );
 }

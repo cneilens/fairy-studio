@@ -119,9 +119,6 @@ canvas.preview.mini { max-width: 72px; }
 .action-editor { display: flex; flex-direction: column; gap: 8px; background: var(--panel2); padding: 10px; border-radius: 10px; }
 
 pre.log { background: #07070c; border-radius: 8px; padding: 10px; font-size: 0.75rem; max-height: 260px; overflow: auto; margin: 0; }
-.library.vendor { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-.library.vendor .design { text-align: left; cursor: pointer; }
-.library.vendor .design b { font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 canvas.preview.tree { width: 100%; max-width: 360px; aspect-ratio: 360 / 400; margin: 0 auto; }
 code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; font-size: 0.85em; }
 .library.examples { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }

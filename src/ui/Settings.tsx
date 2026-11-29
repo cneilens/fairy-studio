@@ -87,16 +87,6 @@ function DeviceSettings({ d }: { d: FairyDevice }) {
             onChange={(v) => set({ role: v as Role })}
           />
           <Select
-            label="Pattern command format"
-            value={prof.sceneEncoding}
-            options={[
-              ['wide', 'Format A (brightness only)'],
-              ['bytes', 'Format B (brightness + speed)'],
-            ]}
-            onChange={(v) => set({ sceneEncoding: v })}
-          />
-          <Slider label="Number of built-in patterns" value={prof.maxScene} min={10} max={255} onInput={(v) => set({ maxScene: v })} />
-          <Select
             label="Packet size"
             value={prof.packet}
             options={[

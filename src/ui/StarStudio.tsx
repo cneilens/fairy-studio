@@ -1,135 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import { OFF, WHITE } from '../protocol/colour';
-import { Direction, power, sceneSpeed, uploadSequence } from '../protocol/commands';
+import { Direction, power, uploadSequence } from '../protocol/commands';
 import { DEFAULT_PATTERN, PATTERN_KINDS, PatternKind, PatternSpec, TREE_KINDS, generatePattern } from '../image/patterns';
 import { DEFAULT_TREE, treeCount } from '../protocol/tree';
 import { playLive, runAction, sendBuilt, stopLive } from '../ble/lights';
-import { Role, encodeFrame, profileFor, profiles, saveDesign, updateProfile, useStore } from '../store/store';
+import { encodeFrame, profileFor, profiles, saveDesign, useStore } from '../store/store';
 import { StarExamples } from './Examples';
 import { Card, ColourList, ColourPicker, NotConnected, Preview, Select, Slider, Toggle, TreePreview, useAction, useDevice } from './common';
-
-/** Browses the controller's built-in patterns; used for both the curtain and the stars. */
-export function BuiltIn({ role }: { role: Role }) {
-  const d = useDevice(role);
-  useStore(profiles);
-  const prof = d ? profileFor(d.name) : undefined;
-  const [current, setCurrent] = useState(1);
-  const [brightness, setBrightness] = useState(prof?.brightness ?? 80);
-  const [speed, setSpeed] = useState(prof?.speed ?? 50);
-  const [onlyFav, setOnlyFav] = useState(false);
-  const [tour, setTour] = useState(0);
-  const act = useAction();
-  const max = prof?.maxScene ?? 60;
-  const names = prof?.sceneNames ?? {};
-  const favs = prof?.favourites ?? [];
-  const list = Array.from({ length: max }, (_, i) => i + 1).filter((n) => !onlyFav || favs.includes(n));
-  const connected = d?.status === 'connected';
-
-  // Start from whatever the light is showing now.
-  const synced = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    const st = d?.state;
-    if (!d || !st || synced.current === d.id) return;
-    synced.current = d.id;
-    if (st.mode === 2 && st.scene >= 1 && st.scene <= 255 && st.scene !== 201) setCurrent(st.scene);
-    if (st.brightness) setBrightness(Math.min(100, st.brightness));
-    if (st.speed) setSpeed(st.speed);
-  }, [d, d?.state]);
-
-  const apply = (n: number, b = brightness, s = speed) => {
-    setCurrent(n);
-    if (connected) act.run(`Pattern ${n}`, () => runAction(d!, { type: 'builtin', scene: n, brightness: b, speed: s }));
-  };
-  const changeSpeed = (v: number) => {
-    setSpeed(v);
-    if (!connected) return;
-    if (profileFor(d!.name).sceneEncoding === 'wide') act.run('Speed', () => sendBuilt(d!, () => [{ data: sceneSpeed(v), delayMs: 40 }], { replace: true }));
-    else apply(current, brightness, v);
-  };
-  const step = (delta: number) => {
-    const i = list.indexOf(current);
-    apply(list[(i + delta + list.length) % list.length] ?? 1);
-  };
-
-  const stepRef = useRef(step);
-  stepRef.current = step;
-  useEffect(() => {
-    if (!tour) return;
-    const t = setInterval(() => stepRef.current(1), tour * 1000);
-    return () => clearInterval(t);
-  }, [tour]);
-
-  return (
-    <Card
-      title="Built-in patterns"
-      actions={
-        <>
-          <button onClick={() => step(-1)}>◀ Prev</button>
-          <button onClick={() => step(1)}>Next ▶</button>
-        </>
-      }
-    >
-      {!d && <NotConnected role={role} />}
-      <div class="row wrap">
-        <Slider
-          label="Brightness"
-          value={brightness}
-          min={5}
-          max={100}
-          suffix="%"
-          onInput={(v) => {
-            setBrightness(v);
-            apply(current, v, speed);
-          }}
-        />
-        <Slider label="Speed" value={speed} min={1} max={100} onInput={changeSpeed} />
-      </div>
-      <div class="row wrap">
-        <label class="field">
-          <span>Name pattern {current}</span>
-          <input
-            value={names[current] ?? ''}
-            placeholder="e.g. slow blue twinkle"
-            disabled={!d}
-            onInput={(e) => d && updateProfile(d.name, { sceneNames: { ...names, [current]: (e.target as HTMLInputElement).value } })}
-          />
-        </label>
-        <button
-          disabled={!d}
-          onClick={() => d && updateProfile(d.name, { favourites: favs.includes(current) ? favs.filter((x) => x !== current) : [...favs, current] })}
-        >
-          {favs.includes(current) ? '★ Favourite' : '☆ Add to favourites'}
-        </button>
-        <Toggle label="Favourites only" checked={onlyFav} onChange={setOnlyFav} />
-        <Select
-          label="Tour"
-          value={String(tour)}
-          options={[
-            ['0', 'Off'],
-            ['3', 'Every 3 s'],
-            ['6', 'Every 6 s'],
-            ['10', 'Every 10 s'],
-          ]}
-          onChange={(v) => setTour(Number(v))}
-        />
-      </div>
-      <div class="scene-grid">
-        {list.map((n) => (
-          <button class={`scene ${n === current ? 'on' : ''}`} onClick={() => apply(n)} title={names[n] || `Pattern ${n}`}>
-            <b>{n}</b>
-            {favs.includes(n) && <i>★</i>}
-            <small>{names[n] ?? ''}</small>
-          </button>
-        ))}
-      </div>
-      {act.view}
-      <p class="hint">
-        The lights don't report pattern names, so name the ones you like as you find them. Use Tour to step through them hands-free. The number of patterns varies by model; change
-        it in Settings.
-      </p>
-    </Card>
-  );
-}
 
 function SolidColour() {
   const d = useDevice('star');
@@ -305,7 +182,6 @@ export function StarStudio() {
     <div class="studio">
       <SolidColour />
       <StarExamples />
-      <BuiltIn role="star" />
       <CustomPattern />
     </div>
   );

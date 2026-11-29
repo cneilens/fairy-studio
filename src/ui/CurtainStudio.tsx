@@ -37,7 +37,6 @@ import {
 } from './editor';
 import { ImageImport } from './ImageImport';
 import { TextPanel } from './TextPanel';
-import { BuiltIn } from './StarStudio';
 import { CurtainExamples } from './Examples';
 
 type Tool = 'brush' | 'eraser' | 'fill' | 'picker' | 'line' | 'rect' | 'rectFill';
@@ -267,7 +266,7 @@ function SendPanel() {
       {act.view}
       <p class="hint">
         Upload keeps it on the light. Play live has no frame limit and plays at your chosen speed, but needs this tab open.
-        {s.frames.length > 5 && ' The vendor app limits uploads to 5 frames; larger uploads work on some controllers but not all.'}
+        {s.frames.length > 5 && ' Long animations may not all fit on the light; Play live has no limit.'}
       </p>
     </Card>
   );
@@ -277,7 +276,7 @@ export function CurtainStudio() {
   const d = useDevice('curtain');
   useStore(profiles);
   const s = useStore(editor);
-  const [tab, setTab] = useState<'draw' | 'image' | 'text' | 'builtin' | 'examples'>('draw');
+  const [tab, setTab] = useState<'draw' | 'image' | 'text' | 'examples'>('draw');
   const [tool, setTool] = useState<Tool>('brush');
   const [colour, setColour] = useState(0);
   const [brush, setBrush] = useState(1);
@@ -336,7 +335,6 @@ export function CurtainStudio() {
             ['image', '🖼 Picture or GIF'],
             ['text', '🔤 Text'],
             ['examples', '🎁 Examples'],
-            ['builtin', '✨ Built-in effects'],
           ] as const
         ).map(([k, l]) => (
           <button class={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
@@ -346,7 +344,6 @@ export function CurtainStudio() {
       </nav>
       {tab === 'image' && <ImageImport onDone={() => setTab('draw')} />}
       {tab === 'text' && <TextPanel onDone={() => setTab('draw')} />}
-      {tab === 'builtin' && <BuiltIn role="curtain" />}
       {tab === 'examples' && <CurtainExamples openCurtain={() => setTab('draw')} />}
       {tab === 'draw' && (
         <div class="split">

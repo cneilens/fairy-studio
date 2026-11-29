@@ -8,7 +8,6 @@ import { Card, ColourPicker, Select, Slider, useAction } from './common';
 const DEFAULTS: Record<LightAction['type'], LightAction> = {
   off: { type: 'off' },
   colour: { type: 'colour', hue: 0, saturation: 100, brightness: 80 },
-  builtin: { type: 'builtin', scene: 1, brightness: 80, speed: 50 },
   design: { type: 'design', designId: '', play: 'upload', speed: 50, direction: Direction.Static, brightness: 80 },
   text: { type: 'text', text: 'HELLO', mode: 'left-loop', colours: [0], speed: 50, brightness: 80 },
 };
@@ -20,8 +19,6 @@ function describe(a?: LightAction) {
       return 'off';
     case 'colour':
       return a.saturation ? `colour ${a.hue}°` : 'white';
-    case 'builtin':
-      return `built-in pattern ${a.scene}`;
     case 'design':
       return `${library.get().designs.find((d) => d.id === a.designId)?.name ?? 'missing design'} (${a.play})`;
     case 'text':
@@ -43,7 +40,6 @@ function ActionEditor(p: { role: Role; value?: LightAction; onChange: (a?: Light
           ['none', 'Leave as is'],
           ['off', 'Turn off'],
           ['colour', 'Solid colour'],
-          ['builtin', 'Built-in pattern'],
           ['design', p.role === 'curtain' ? 'Saved picture / animation' : 'Saved custom pattern'],
           ...(p.role === 'curtain' ? ([['text', 'Text']] as [string, string][]) : []),
         ]}
@@ -56,13 +52,6 @@ function ActionEditor(p: { role: Role; value?: LightAction; onChange: (a?: Light
             onChange={(b) => patch(b === OFF ? { brightness: 0 } : b === 0xff ? { saturation: 0 } : { hue: b * 2, saturation: 100 })}
           />
           <Slider label="Brightness" value={a.brightness} min={1} max={100} onInput={(v) => patch({ brightness: v })} />
-        </>
-      )}
-      {a?.type === 'builtin' && (
-        <>
-          <Slider label="Pattern" value={a.scene} min={1} max={120} onInput={(v) => patch({ scene: v })} />
-          <Slider label="Brightness" value={a.brightness} min={5} max={100} onInput={(v) => patch({ brightness: v })} />
-          <Slider label="Speed" value={a.speed} min={0} max={100} onInput={(v) => patch({ speed: v })} />
         </>
       )}
       {a?.type === 'design' && (
