@@ -277,7 +277,7 @@ export interface CurtainExample {
   frames: () => Uint8Array[];
 }
 
-export const CURTAIN_EXAMPLES: CurtainExample[] = [
+export const BASE_CURTAIN_EXAMPLES: CurtainExample[] = [
   { id: 'c-xmas-still', theme: 'christmas', name: 'Christmas tree', animated: false, fps: 1, frames: () => [parseArt(CHRISTMAS_TREE)] },
   { id: 'c-xmas-anim', theme: 'christmas', name: 'Twinkling tree in the snow', animated: true, fps: 4, frames: christmasAnimated },
   { id: 'c-ny-still', theme: 'newyear', name: '2027 with sparkles', animated: false, fps: 1, frames: () => [newYearStill()] },

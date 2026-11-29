@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CURTAIN_EXAMPLES, THEMES } from '../examples/curtain';
-import { STAR_EXAMPLES } from '../examples/star';
+import { CURTAIN_EXAMPLES, STAR_EXAMPLES, THEMES } from '../examples';
+
 import { DEFAULT_CONVERT, convertPixels, placement } from './convert';
 import { DEFAULT_PATTERN, PATTERN_KINDS, PatternKind, TREE_KINDS, generatePattern } from './patterns';
 import { OFF, WHITE } from '../protocol/colour';
@@ -75,6 +75,7 @@ describe('examples', () => {
       for (const list of [CURTAIN_EXAMPLES, STAR_EXAMPLES]) {
         const mine = list.filter((e) => e.theme === t);
         expect(mine.some((e) => e.animated) && mine.some((e) => !e.animated), t).toBe(true);
+        expect(mine.length, t).toBeGreaterThanOrEqual(10);
       }
     }
   });

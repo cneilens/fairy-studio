@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'preact/hooks';
-import { CURTAIN_EXAMPLES, THEMES, Theme, ART_W, ART_H } from '../examples/curtain';
-import { STAR_EXAMPLES, asTree } from '../examples/star';
+import { CURTAIN_EXAMPLES, THEMES, Theme } from '../examples';
+import { ART_W, ART_H } from '../examples/curtain';
+import { STAR_EXAMPLES } from '../examples';
+import { asTree } from '../examples/star';
 import { Direction, power, uploadSequence } from '../protocol/commands';
 import { toLedOrder } from '../protocol/layout';
 import { DEFAULT_TREE, treeCount } from '../protocol/tree';
@@ -40,7 +42,7 @@ export function CurtainExamples(p: { openCurtain: () => void }) {
   const s = useStore(editor);
   const d = useDevice('curtain');
   useStore(profiles);
-  const [theme, setTheme] = useState<Filter>('all');
+  const [theme, setTheme] = useState<Filter>('christmas');
   const [kind, setKind] = useState('all');
   const act = useAction();
   const built = useMemo(
@@ -107,7 +109,7 @@ export function StarExamples() {
   useStore(profiles);
   const prof = d ? profileFor(d.name) : undefined;
   const tree = d ? asTree(prof?.tree, prof?.ledCount ?? 100) : DEFAULT_TREE;
-  const [theme, setTheme] = useState<Filter>('all');
+  const [theme, setTheme] = useState<Filter>('christmas');
   const [kind, setKind] = useState('all');
   const [saved, setSaved] = useState('');
   const act = useAction();
