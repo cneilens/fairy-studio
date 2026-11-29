@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { OFF, WHITE } from '../protocol/colour';
 import { Direction, power, sceneSpeed, uploadSequence } from '../protocol/commands';
-import { DEFAULT_PATTERN, PATTERN_KINDS, PatternKind, PatternSpec, generatePattern } from '../image/patterns';
+import { DEFAULT_PATTERN, PATTERN_KINDS, PatternKind, PatternSpec, TREE_KINDS, generatePattern } from '../image/patterns';
+import { DEFAULT_TREE, treeCount } from '../protocol/tree';
 import { playLive, runAction, sendBuilt, stopLive } from '../ble/lights';
 import { Role, encodeFrame, profileFor, profiles, saveDesign, updateProfile, useStore } from '../store/store';
-import { Card, ColourList, ColourPicker, NotConnected, Preview, Select, Slider, Toggle, useAction, useDevice } from './common';
+import { Card, ColourList, ColourPicker, NotConnected, Preview, Select, Slider, Toggle, TreePreview, useAction, useDevice } from './common';
 
 /** Browses the controller's built-in patterns; used for both the curtain and the stars. */
 export function BuiltIn({ role }: { role: Role }) {
@@ -196,16 +197,19 @@ function StripPreview(p: { frames: Uint8Array[]; fps: number }) {
 function CustomPattern() {
   const d = useDevice('star');
   useStore(profiles);
-  const count = d ? profileFor(d.name).ledCount : 100;
-  const [spec, setSpec] = useState<PatternSpec>(DEFAULT_PATTERN);
+  const prof = d ? profileFor(d.name) : undefined;
+  const tree = d ? prof?.tree : DEFAULT_TREE;
+  const count = tree ? treeCount(tree) : (prof?.ledCount ?? 100);
+  const [spec, setSpec] = useState<PatternSpec>({ ...DEFAULT_PATTERN, kind: 'cascade', colours: [WHITE, 120, 150, 0], size: 6 });
   const [fps, setFps] = useState(6);
   const [brightness, setBrightness] = useState(80);
   const [name, setName] = useState('My pattern');
   const [saved, setSaved] = useState('');
   const act = useAction();
-  const frames = useMemo(() => generatePattern(spec, count), [spec, count]);
+  const frames = useMemo(() => generatePattern(spec, count, tree), [spec, count, tree]);
   const set = <K extends keyof PatternSpec>(k: K) => (v: PatternSpec[K]) => setSpec((s) => ({ ...s, [k]: v }));
-  const usesSize = ['chase', 'stripes', 'rainbow', 'alternate', 'comet', 'fill'].includes(spec.kind);
+  const usesSize = ['chase', 'stripes', 'rainbow', 'alternate', 'comet', 'fill', 'cascade', 'rise', 'starburst'].includes(spec.kind);
+  const isTree = TREE_KINDS.includes(spec.kind);
   const usesFrames = ['rainbow', 'twinkle'].includes(spec.kind);
 
   return (
@@ -233,9 +237,10 @@ function CustomPattern() {
           <Slider label="Speed (frames per second)" value={fps} min={1} max={30} onInput={setFps} />
         </div>
         <div class="side">
-          <StripPreview frames={frames} fps={fps} />
+          {tree ? <TreePreview frames={frames} tree={tree} fps={fps} /> : <StripPreview frames={frames} fps={fps} />}
           <p class="hint">
-            {count} lights, {frames.length} frames per loop. Change the light count in Settings.
+            {tree ? `Star of ${tree.topper} + ${tree.strands} strands × ${tree.perStrand}` : `${count} lights`}, {frames.length} frames per loop. Change the shape in
+            Settings.{isTree && ' The first colour is the star; the rest go to the strands.'}
           </p>
           {!d && <NotConnected role="star" />}
           <Slider label="Brightness" value={brightness} min={5} max={100} suffix="%" onInput={setBrightness} />

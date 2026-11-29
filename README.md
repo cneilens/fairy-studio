@@ -13,9 +13,9 @@ Fairy Studio is a web app for controlling Hello Fairy Bluetooth LED lights, such
 | Curtain: text | Send text in the light's own font, or draw text in any computer font as an editable animation. |
 | Curtain: sending | **Upload** stores the design on the light, so it keeps playing after you disconnect. **Play live** streams any number of frames at any speed while the tab is open. **Paint directly** shows each brush stroke on the curtain as you draw. |
 | Built-in patterns (both lights) | Browse every pattern number, set brightness and speed, name the patterns you like, mark favourites and tour through them automatically. |
-| Stars: custom patterns | Chase, stripes, rainbow, twinkle, alternate, colour cycle, comet and fill, each with your own colours, sizes and direction. Play live or upload. |
+| Stars: custom patterns | Chase, stripes, rainbow, twinkle, alternate, colour cycle, comet and fill, plus tree styles (cascade, spin, rise, starburst) for star-topper lights with hanging strands. Previews show the real shape. Play live or upload. |
 | Scenes | Set the curtain and stars together with one tap, plus all on and all off. |
-| Library | Saved designs, patterns and scenes stay in the browser. Export and import them as a single JSON file. |
+| Library | Saved designs, patterns and scenes stay in the browser. Export and import them as a single JSON file. In a local copy, also the Hello Fairy app's own pictures and animations (see below). |
 | Settings | Grid size and wiring for each light, a layout test pattern, LED count with a counting aid, packet size, and a raw protocol console. |
 
 ## Using it
@@ -24,7 +24,7 @@ Fairy Studio is a web app for controlling Hello Fairy Bluetooth LED lights, such
 2. Open the app in Chrome or Edge and click **Connect a light**. Pick `Hello Fairy-…` in the list and repeat for each light. If a light isn't listed, use **Show all devices**; lights that don't advertise their name may appear as "Unknown or unsupported device".
 3. The app guesses which light is the curtain. You can change this in **Settings**.
 4. In **Settings**, set the curtain's grid size and press **Test layout**. The top-left corner should turn red and the bottom-right white. If they don't, change the size, wiring or mirroring and test again.
-5. For the stars, set the number of lights. **Mark every 10th light** helps you count them.
+5. For the stars, check the shape in **Settings** (default: a 24-LED star and 9 strands of 40, 384 LEDs) and press **Test tree wiring**. The star should turn red, the first strand green, the second blue, and the top light of every strand white.
 
 Safari and iOS can't be used because they don't support Web Bluetooth.
 
@@ -35,6 +35,18 @@ Safari and iOS can't be used because they don't support Web Bluetooth.
 - Uploading many frames may exceed what a controller can store. Play live has no frame limit.
 
 How the lights communicate, and which details were checked on real hardware, is documented in [PROTOCOL.md](PROTOCOL.md).
+
+## Vendor pictures (local only)
+
+The Hello Fairy phone app contains about 900 ready-made pictures and animations, including about 115 made for 20 × 20 curtains. They are the vendor's artwork, so they are not in this repository or on the website. To use them yourself:
+
+```sh
+pip install pillow
+python3 tools/import_vendor.py hellofairy.apk   # your own copy of the com.hsr.hellofairy1 APK
+npm run dev                                     # then Library → Vendor pictures
+```
+
+The importer writes to `public/vendor/`, which is git-ignored. Pictures open in the editor, centred on your curtain's grid, where you can change them and upload them like your own designs.
 
 ## Development
 

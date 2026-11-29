@@ -11,7 +11,7 @@ export interface Layout {
 }
 
 export const DEFAULT_CURTAIN_LAYOUT: Layout = {
-  width: 40,
+  width: 20,
   height: 20,
   order: 'column',
   serpentine: false,
@@ -20,8 +20,8 @@ export const DEFAULT_CURTAIN_LAYOUT: Layout = {
 };
 
 export const GRID_PRESETS: { label: string; width: number; height: number }[] = [
-  { label: '40 × 20 (800 LEDs)', width: 40, height: 20 },
   { label: '20 × 20 (400 LEDs)', width: 20, height: 20 },
+  { label: '40 × 20 (800 LEDs)', width: 40, height: 20 },
   { label: '30 × 30 (900 LEDs)', width: 30, height: 30 },
   { label: '32 × 14 (448 LEDs)', width: 32, height: 14 },
   { label: '60 × 6 (360 LEDs)', width: 60, height: 6 },

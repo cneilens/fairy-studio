@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONVERT, convertPixels, placement } from './convert';
-import { DEFAULT_PATTERN, PATTERN_KINDS, PatternKind, generatePattern } from './patterns';
+import { DEFAULT_PATTERN, PATTERN_KINDS, PatternKind, TREE_KINDS, generatePattern } from './patterns';
 import { OFF, WHITE } from '../protocol/colour';
 
 const img = (px: [number, number, number][], width: number) => ({
@@ -44,5 +44,20 @@ describe('patterns', () => {
   it('is repeatable for the same seed', () => {
     const spec = { ...DEFAULT_PATTERN, kind: 'twinkle' as const, seed: 42 };
     expect(generatePattern(spec, 20)).toEqual(generatePattern(spec, 20));
+  });
+});
+
+describe('tree patterns', () => {
+  const tree = { topper: 24, strands: 9, perStrand: 40, topperFirst: true, strandOrder: 'down' as const };
+  it('covers all 384 LEDs for every tree style', () => {
+    for (const kind of TREE_KINDS) {
+      const frames = generatePattern({ ...DEFAULT_PATTERN, kind }, 384, tree);
+      expect(frames.length, kind).toBeGreaterThan(1);
+      for (const f of frames) expect(f.length).toBe(384);
+    }
+  });
+  it('keeps the star lit in the first colour while drops fall', () => {
+    const [f] = generatePattern({ ...DEFAULT_PATTERN, kind: 'cascade', colours: [WHITE, 0] }, 384, tree);
+    expect(Array.from(f.slice(0, 24)).every((b) => b === WHITE)).toBe(true);
   });
 });

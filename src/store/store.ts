@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { DEFAULT_CURTAIN_LAYOUT, Layout } from '../protocol/layout';
+import { DEFAULT_TREE, TreeLayout, treeCount } from '../protocol/tree';
 import { SceneEncoding, TextMode, Direction } from '../protocol/commands';
 import { PatternSpec } from '../image/patterns';
 import { fromHex, toHex } from '../protocol/frame';
@@ -53,6 +54,8 @@ export interface Profile {
   layout: Layout;
   /** LED count for strings that are not grids (stars). */
   ledCount: number;
+  /** Star topper + strands shape; when set, ledCount follows it. */
+  tree?: TreeLayout;
   sceneEncoding: SceneEncoding;
   packet: 'auto' | 'small' | 'large';
   maxScene: number;
@@ -60,7 +63,11 @@ export interface Profile {
   favourites: number[];
   brightness: number;
   speed: number;
+  /** Bumped when defaults change so older saved profiles can be upgraded once. */
+  version?: number;
 }
+
+const PROFILE_VERSION = 2;
 
 /** Best guess from the light's name; both tested models start with PBESL, so the model can't tell them apart. */
 export function guessRole(name: string, _model?: string): Role {
@@ -73,7 +80,8 @@ export function defaultProfile(name: string, model?: string): Profile {
   return {
     role,
     layout: { ...DEFAULT_CURTAIN_LAYOUT },
-    ledCount: role === 'star' ? 100 : 800,
+    ledCount: role === 'star' ? treeCount(DEFAULT_TREE) : 400,
+    tree: role === 'star' ? { ...DEFAULT_TREE } : undefined,
     sceneEncoding: 'wide',
     packet: 'auto',
     maxScene: role === 'star' ? 60 : 109,
@@ -81,13 +89,27 @@ export function defaultProfile(name: string, model?: string): Profile {
     favourites: [],
     brightness: 80,
     speed: 50,
+    version: PROFILE_VERSION,
   };
+}
+
+/** Version 1 defaulted to a 40×20 curtain and a 100-LED string, before the real lights were known. */
+function upgrade(p: Profile): Profile {
+  if ((p.version ?? 1) >= PROFILE_VERSION) return p;
+  const out = { ...p, version: PROFILE_VERSION };
+  if (p.role === 'curtain' && p.layout.width === 40 && p.layout.height === 20) out.layout = { ...p.layout, width: 20, height: 20 };
+  if (p.role === 'star' && !p.tree) {
+    out.tree = { ...DEFAULT_TREE };
+    out.ledCount = treeCount(DEFAULT_TREE);
+  }
+  return out;
 }
 
 export const profiles = new Store<Record<string, Profile>>({}, 'fairy.profiles');
 
 export function profileFor(name: string, model?: string): Profile {
-  return profiles.get()[name] ?? defaultProfile(name, model);
+  const saved = profiles.get()[name];
+  return saved ? upgrade(saved) : defaultProfile(name, model);
 }
 
 export function updateProfile(name: string, patch: Partial<Profile>) {

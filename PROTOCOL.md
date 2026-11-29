@@ -122,7 +122,7 @@ Curtain LEDs are wired down each column, then across: LED number = `x × height 
 
 ## Unknowns
 
-- The grid size of the 28E2 curtain and the LED count of the 8D1A star string. Both are configurable in Settings, which also has visual test patterns.
+- The wiring order of the 8D1A star light. Its shape is known from the product description (a 24-LED star plus 9 strands of 40, 384 LEDs), but whether the star comes first and which way the strands run is not; Settings has a test pattern to find out. The 28E2 curtain is 20 × 20 (owner confirmed).
 - How many built-in patterns each light has. The controller does not clamp scene numbers.
 - The meaning of the first three status bytes and of replies to `04`, `06`, `07` and `10`.
 - The largest number of frames a light will store. Live playback avoids this limit.

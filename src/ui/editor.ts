@@ -18,7 +18,7 @@ function loadDraft(): EditorState {
     const d = JSON.parse(localStorage.getItem('fairy.draft') ?? '');
     return { ...d, frames: d.frames.map(decodeFrame) };
   } catch {
-    return { width: 40, height: 20, frames: [blankFrame(40, 20)], current: 0, fps: 4, name: 'Untitled' };
+    return { width: 20, height: 20, frames: [blankFrame(20, 20)], current: 0, fps: 4, name: 'Untitled' };
   }
 }
 
@@ -203,4 +203,16 @@ export function rectPoints(x0: number, y0: number, x1: number, y1: number, fille
     for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++)
       if (filled || x === x0 || x === x1 || y === y0 || y === y1) pts.push([x, y]);
   return pts;
+}
+
+/** Centres a picture of any size on the editor grid, cropping edges that don't fit. */
+export function fitFrame(src: ArrayLike<number>, sw: number, sh: number, w: number, h: number): Uint8Array {
+  const out = blankFrame(w, h);
+  const ox = Math.floor((w - sw) / 2), oy = Math.floor((h - sh) / 2);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const sx = x - ox, sy = y - oy;
+      if (sx >= 0 && sy >= 0 && sx < sw && sy < sh) out[y * w + x] = src[sy * sw + sx];
+    }
+  return out;
 }
