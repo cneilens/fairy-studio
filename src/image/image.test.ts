@@ -83,6 +83,16 @@ describe('examples', () => {
       expect(curtain.filter((e) => !e.animated).length, `${t} still`).toBeGreaterThanOrEqual(20);
     }
   });
+  it('has 20 still and 20 animated Christmas star patterns, and every animation moves the star', () => {
+    const tree = { topper: 24, strands: 9, perStrand: 40, topperFirst: true, strandOrder: 'down' as const };
+    const xmas = STAR_EXAMPLES.filter((e) => e.theme === 'christmas');
+    expect(xmas.filter((e) => e.animated).length).toBeGreaterThanOrEqual(20);
+    expect(xmas.filter((e) => !e.animated).length).toBeGreaterThanOrEqual(20);
+    for (const e of STAR_EXAMPLES.filter((x) => x.animated)) {
+      const frames = e.frames(tree);
+      expect(frames.some((f) => f.slice(0, 24).join() !== frames[0].slice(0, 24).join()), `${e.id} star moves`).toBe(true);
+    }
+  });
   it('builds every star example for the 384-LED tree', () => {
     const tree = { topper: 24, strands: 9, perStrand: 40, topperFirst: true, strandOrder: 'down' as const };
     for (const e of STAR_EXAMPLES) {
