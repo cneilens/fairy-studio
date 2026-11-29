@@ -65,7 +65,8 @@ describe('tree patterns', () => {
 });
 
 describe('examples', () => {
-  it('builds every curtain example at 20×20 with still and animated versions per theme', () => {
+  it('builds every curtain example at 20×20 with unique ids and enough designs per theme', () => {
+    expect(new Set(CURTAIN_EXAMPLES.map((e) => e.id)).size).toBe(CURTAIN_EXAMPLES.length);
     for (const e of CURTAIN_EXAMPLES) {
       const frames = e.frames();
       expect(frames.length > 1, e.id).toBe(e.animated);
@@ -77,6 +78,9 @@ describe('examples', () => {
         expect(mine.some((e) => e.animated) && mine.some((e) => !e.animated), t).toBe(true);
         expect(mine.length, t).toBeGreaterThanOrEqual(10);
       }
+      const curtain = CURTAIN_EXAMPLES.filter((e) => e.theme === t);
+      expect(curtain.filter((e) => e.animated).length, `${t} animated`).toBeGreaterThanOrEqual(20);
+      expect(curtain.filter((e) => !e.animated).length, `${t} still`).toBeGreaterThanOrEqual(20);
     }
   });
   it('builds every star example for the 384-LED tree', () => {

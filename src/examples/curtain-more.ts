@@ -3,9 +3,9 @@ import { ART_H, ART_W, CurtainExample, PALETTE, rng } from './curtain';
 
 const R = 0, O = 12, A = 20, Y = 28, L = 45, G = 60, C = 90, B = 120, P = 135, M = 150;
 const N = ART_W * ART_H;
-const at = (x: number, y: number) => y * ART_W + x;
-const blank = (): Uint8Array => new Uint8Array(N).fill(OFF);
-const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < ART_W && y < ART_H;
+export const at = (x: number, y: number) => y * ART_W + x;
+export const blank = (): Uint8Array => new Uint8Array(N).fill(OFF);
+export const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < ART_W && y < ART_H;
 
 /** Pixel art of any size up to 20 × 20, centred (or offset) on the grid. Rows must all be the same width. */
 export function art(rows: string[], dx = 0, dy = 0, into: Uint8Array = blank(), map: Record<string, number> = PALETTE): Uint8Array {
@@ -26,7 +26,7 @@ export function art(rows: string[], dx = 0, dy = 0, into: Uint8Array = blank(), 
 }
 
 /** Applies a function to every frame index, starting from a fresh blank frame each time. */
-const anim = (frames: number, draw: (f: number, fr: Uint8Array) => void): Uint8Array[] =>
+export const anim = (frames: number, draw: (f: number, fr: Uint8Array) => void): Uint8Array[] =>
   Array.from({ length: frames }, (_, f) => {
     const fr = blank();
     draw(f, fr);
@@ -34,7 +34,7 @@ const anim = (frames: number, draw: (f: number, fr: Uint8Array) => void): Uint8A
   });
 
 /** Snow or confetti: particles fall (and drift) through off pixels only. */
-function particles(seed: number, count: number, cols: number[], drift = 0) {
+export function particles(seed: number, count: number, cols: number[], drift = 0) {
   const r = rng(seed);
   const ps = Array.from({ length: count }, () => ({ x: Math.floor(r() * ART_W), y: Math.floor(r() * ART_H), c: cols[Math.floor(r() * cols.length)], s: 1 + Math.floor(r() * 2) }));
   return (fr: Uint8Array, f: number, onTop = false) => {
@@ -92,7 +92,7 @@ const DIGITS: Record<string, string[]> = {
   '8': ['.XX.', 'X..X', 'X..X', '.XX.', 'X..X', 'X..X', '.XX.'], '9': ['.XX.', 'X..X', 'X..X', '.XXX', '...X', '...X', '.XX.'],
 };
 
-function bigNumber(fr: Uint8Array, text: string, colour: number) {
+export function bigNumber(fr: Uint8Array, text: string, colour: number) {
   const left = Math.floor((ART_W - (text.length * 5 - 1)) / 2), top = Math.floor((ART_H - 7) / 2);
   [...text].forEach((ch, n) =>
     DIGITS[ch].forEach((row, y) =>
@@ -241,7 +241,7 @@ function clock(hourAngle = 0, minuteAngle = 0): Uint8Array {
   return fr;
 }
 
-function burstLines(fr: Uint8Array, cx: number, cy: number, radius: number, cols: number[], rays = 12) {
+export function burstLines(fr: Uint8Array, cx: number, cy: number, radius: number, cols: number[], rays = 12) {
   for (let k = 0; k < rays; k++) {
     const a = (k / rays) * Math.PI * 2;
     for (let r = 1; r <= radius; r++) {
