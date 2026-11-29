@@ -1,0 +1,201 @@
+import { Cancelled, FairyDevice } from './device';
+import { Store, Role, LightAction, profileFor, profiles, updateProfile, library, decodeFrame, Design, guessRole } from '../store/store';
+import {
+  LARGE_PACKET,
+  SMALL_PACKET,
+  Step,
+  diff,
+  enterLive,
+  livePixels,
+  power,
+  scene,
+  sceneSpeed,
+  solidHsv,
+  textSequence,
+  uploadSequence,
+} from '../protocol/commands';
+import { toLedOrder } from '../protocol/layout';
+
+export const devices = new Store<FairyDevice[]>([]);
+/** Bumped whenever any device changes so views re-render. */
+export const deviceTick = new Store(0);
+
+function track(d: FairyDevice) {
+  if (devices.get().some((x) => x.id === d.id)) return devices.get().find((x) => x.id === d.id)!;
+  d.addEventListener('change', () => {
+    if (d.info?.model && !profileExists(d.name)) updateProfile(d.name, { role: guessRole(d.name, d.info.model) });
+    deviceTick.set((n) => n + 1);
+  });
+  d.addEventListener('log', () => deviceTick.set((n) => n + 1));
+  devices.set((l) => [...l, d]);
+  return d;
+}
+
+const profileExists = (name: string) => name in profiles.get();
+
+export async function addDevice(showAll = false) {
+  const d = track(await FairyDevice.request(showAll));
+  await d.connect();
+  return d;
+}
+
+export async function reconnectRemembered() {
+  for (const d of await FairyDevice.remembered()) {
+    const t = track(d);
+    t.connect().catch(() => undefined);
+  }
+}
+
+export function removeDevice(d: FairyDevice) {
+  stopLive(d);
+  d.disconnect();
+  devices.set((l) => l.filter((x) => x !== d));
+}
+
+export function deviceFor(role: Role): FairyDevice | undefined {
+  const all = devices.get().filter((d) => profileFor(d.name).role === role);
+  return all.find((d) => d.status === 'connected') ?? all[0];
+}
+
+export function packetSize(d: FairyDevice): number {
+  const p = profileFor(d.name, d.info?.model).packet;
+  return p === 'small' ? SMALL_PACKET : p === 'large' ? LARGE_PACKET : d.maxPacket;
+}
+
+/**
+ * Builds packets for the light's packet size and sends them. If a large write is rejected,
+ * the device drops to 20-byte packets and the sequence is rebuilt and sent once more.
+ */
+export async function sendBuilt(
+  d: FairyDevice,
+  build: (maxPacket: number) => Step[],
+  opts: { replace?: boolean; onProgress?: (done: number, total: number) => void; stopLive?: boolean } = {},
+) {
+  if (opts.stopLive !== false) stopLive(d);
+  const size = packetSize(d);
+  try {
+    await d.send(build(size), opts);
+  } catch (e) {
+    if (e instanceof Cancelled) return;
+    if (packetSize(d) < size) {
+      await d.send(build(packetSize(d)), opts);
+      return;
+    }
+    throw e;
+  }
+}
+
+/** Streams frames from the app with `d1` updates, sending only pixels that change. */
+class LivePlayer {
+  private running = false;
+  constructor(private d: FairyDevice) {}
+  async play(frames: Uint8Array[], fps: number, brightness: number, loop = true) {
+    this.running = true;
+    const d = this.d;
+    await d.send(enterLive(brightness), { replace: true });
+    let prev: Uint8Array | undefined;
+    let i = 0;
+    while (this.running && d.status === 'connected') {
+      const started = performance.now();
+      const next = frames[i];
+      const packets = livePixels(diff(prev, next), packetSize(d));
+      try {
+        await d.send(packets.map((data) => ({ data, delayMs: 0 })));
+      } catch (e) {
+        if (e instanceof Cancelled) break;
+        throw e;
+      }
+      prev = next;
+      i++;
+      if (i >= frames.length) {
+        if (!loop || frames.length === 1) break;
+        i = 0;
+      }
+      const wait = 1000 / fps - (performance.now() - started);
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    }
+    this.running = false;
+  }
+  stop() {
+    this.running = false;
+  }
+}
+
+const players = new Map<FairyDevice, LivePlayer>();
+
+export function stopLive(d: FairyDevice) {
+  players.get(d)?.stop();
+  players.delete(d);
+}
+
+export function playLive(d: FairyDevice, frames: Uint8Array[], fps: number, brightness: number, loop = true) {
+  stopLive(d);
+  d.cancel();
+  const p = new LivePlayer(d);
+  players.set(d, p);
+  return p.play(frames, fps, brightness, loop);
+}
+
+/** Converts a design's stored frames into LED order for the given device. */
+export function designFrames(design: Design, d: FairyDevice): Uint8Array[] {
+  const prof = profileFor(d.name, d.info?.model);
+  const frames = design.frames.map(decodeFrame);
+  if (design.kind === 'pattern') return frames;
+  const l = prof.layout;
+  if (design.width !== l.width || design.height !== l.height) {
+    throw new Error(`This design is ${design.width}×${design.height} but the light is set up as ${l.width}×${l.height}`);
+  }
+  return frames.map((f) => toLedOrder(l, f));
+}
+
+export async function runAction(d: FairyDevice, a: LightAction) {
+  switch (a.type) {
+    case 'off':
+      return sendBuilt(d, () => [{ data: power(false), delayMs: 50 }], { replace: true });
+    case 'colour':
+      return sendBuilt(
+        d,
+        () => [
+          { data: power(true), delayMs: 80 },
+          { data: solidHsv(a.hue, a.saturation * 10, a.brightness * 10), delayMs: 50 },
+        ],
+        { replace: true },
+      );
+    case 'builtin': {
+      const enc = profileFor(d.name).sceneEncoding;
+      return sendBuilt(
+        d,
+        () => [
+          { data: power(true), delayMs: 80 },
+          { data: scene(a.scene, a.brightness, a.speed, enc), delayMs: 80 },
+          ...(enc === 'wide' ? [{ data: sceneSpeed(a.speed), delayMs: 50 }] : []),
+        ],
+        { replace: true },
+      );
+    }
+    case 'text':
+      return sendBuilt(
+        d,
+        (max) => [{ data: power(true), delayMs: 80 }, ...textSequence(a.text, { ...a, maxPacket: max })],
+        { replace: true },
+      );
+    case 'design': {
+      const design = library.get().designs.find((x) => x.id === a.designId);
+      if (!design) throw new Error('That design has been deleted');
+      const frames = designFrames(design, d);
+      if (a.play === 'live') {
+        await d.send([{ data: power(true), delayMs: 80 }], { replace: true });
+        void playLive(d, frames, design.fps, a.brightness);
+        return;
+      }
+      return sendBuilt(
+        d,
+        (max) => [
+          { data: power(true), delayMs: 80 },
+          ...uploadSequence(frames, { speed: a.speed, direction: a.direction, brightness: a.brightness, maxPacket: max }),
+        ],
+        { replace: true },
+      );
+    }
+  }
+}

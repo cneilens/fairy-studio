@@ -1,0 +1,27 @@
+{
+  "name": "fairy-studio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A better controller for Hello Fairy Bluetooth curtain and star lights, in the browser.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "gifuct-js": "^2.1.2",
+    "preact": "^11.2.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@types/web-bluetooth": "^0.0.22",
+    "jsdom": "^31.0.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
+  }
+}

@@ -1,0 +1,209 @@
+import { ComponentChildren } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { OFF, PALETTE, WHITE, byteToCss, MAX_HUE_BYTE } from '../protocol/colour';
+import { FairyDevice } from '../ble/device';
+import { deviceFor, deviceTick, devices } from '../ble/lights';
+import { Role, useStore, profileFor } from '../store/store';
+
+export function useDevice(role: Role): FairyDevice | undefined {
+  useStore(devices);
+  useStore(deviceTick);
+  return deviceFor(role);
+}
+
+/** Shows success or failure of an async action next to the control that started it. */
+export function useAction() {
+  const [state, setState] = useState<{ busy: boolean; msg?: string; error?: boolean; progress?: number }>({ busy: false });
+  const run = async (label: string, fn: (progress: (done: number, total: number) => void) => Promise<unknown>) => {
+    setState({ busy: true, msg: label, progress: 0 });
+    try {
+      await fn((d, t) => setState({ busy: true, msg: label, progress: d / t }));
+      setState({ busy: false, msg: 'Done' });
+      setTimeout(() => setState((s) => (s.msg === 'Done' ? { busy: false } : s)), 1500);
+    } catch (e) {
+      setState({ busy: false, msg: (e as Error).message, error: true });
+    }
+  };
+  const view = state.msg ? (
+    <span class={`status ${state.error ? 'error' : ''}`}>
+      {state.msg}
+      {state.busy && state.progress !== undefined && state.progress > 0 ? ` ${Math.round(state.progress * 100)}%` : ''}
+    </span>
+  ) : null;
+  return { run, busy: state.busy, view };
+}
+
+export function Slider(p: { label: string; value: number; min: number; max: number; step?: number; onInput: (v: number) => void; suffix?: string }) {
+  return (
+    <label class="slider">
+      <span>
+        {p.label} <b>{p.value}{p.suffix ?? ''}</b>
+      </span>
+      <input type="range" min={p.min} max={p.max} step={p.step ?? 1} value={p.value} onInput={(e) => p.onInput(Number((e.target as HTMLInputElement).value))} />
+    </label>
+  );
+}
+
+export function Select<T extends string>(p: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
+  return (
+    <label class="field">
+      <span>{p.label}</span>
+      <select value={p.value} onChange={(e) => p.onChange((e.target as HTMLSelectElement).value as T)}>
+        {p.options.map(([v, l]) => (
+          <option value={v}>{l}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export function Toggle(p: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label class="toggle">
+      <input type="checkbox" checked={p.checked} onChange={(e) => p.onChange((e.target as HTMLInputElement).checked)} />
+      {p.label}
+    </label>
+  );
+}
+
+export function Card(p: { title?: string; children: ComponentChildren; actions?: ComponentChildren }) {
+  return (
+    <section class="card">
+      {(p.title || p.actions) && (
+        <header>
+          <h3>{p.title}</h3>
+          <div class="row">{p.actions}</div>
+        </header>
+      )}
+      {p.children}
+    </section>
+  );
+}
+
+/** Picks a light colour: any hue byte, white or off. */
+export function ColourPicker(p: { value: number; onChange: (b: number) => void; compact?: boolean }) {
+  const bar = useRef<HTMLDivElement>(null);
+  const pick = (e: PointerEvent) => {
+    const r = bar.current!.getBoundingClientRect();
+    const t = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    p.onChange(Math.round(t * MAX_HUE_BYTE));
+  };
+  return (
+    <div class="colour-picker">
+      <div
+        class="hue-bar"
+        ref={bar}
+        onPointerDown={(e) => {
+          (e.target as Element).setPointerCapture(e.pointerId);
+          pick(e);
+        }}
+        onPointerMove={(e) => e.buttons && pick(e)}
+      >
+        {p.value <= MAX_HUE_BYTE && <i style={{ left: `${(p.value / MAX_HUE_BYTE) * 100}%` }} />}
+      </div>
+      <div class="swatches">
+        {(p.compact ? [WHITE, OFF] : PALETTE).map((b) => (
+          <button
+            class={`swatch ${b === p.value ? 'on' : ''} ${b === OFF ? 'off' : ''}`}
+            style={{ background: b === OFF ? undefined : byteToCss(b) }}
+            title={b === OFF ? 'Off' : b === WHITE ? 'White' : `Hue ${b * 2}°`}
+            onClick={() => p.onChange(b)}
+          />
+        ))}
+        <span class="current" style={{ background: p.value === OFF ? '#111' : byteToCss(p.value) }} />
+      </div>
+    </div>
+  );
+}
+
+/** Multi-colour list editor used by text and patterns. */
+export function ColourList(p: { value: number[]; onChange: (v: number[]) => void; max?: number }) {
+  const [sel, setSel] = useState(0);
+  const i = Math.min(sel, p.value.length - 1);
+  return (
+    <div class="colour-list">
+      <div class="row">
+        {p.value.map((b, k) => (
+          <button class={`swatch big ${k === i ? 'on' : ''} ${b === OFF ? 'off' : ''}`} style={{ background: b === OFF ? undefined : byteToCss(b) }} onClick={() => setSel(k)} />
+        ))}
+        {p.value.length < (p.max ?? 8) && (
+          <button class="small" onClick={() => (p.onChange([...p.value, p.value[i] ?? 0]), setSel(p.value.length))}>
+            + colour
+          </button>
+        )}
+        {p.value.length > 1 && (
+          <button class="small" onClick={() => p.onChange(p.value.filter((_, k) => k !== i))}>
+            remove
+          </button>
+        )}
+      </div>
+      <ColourPicker value={p.value[i]} onChange={(b) => p.onChange(p.value.map((x, k) => (k === i ? b : x)))} />
+    </div>
+  );
+}
+
+/** Draws a row-major grid of hue bytes as glowing LEDs. */
+export function drawGrid(c: HTMLCanvasElement, frame: ArrayLike<number>, w: number, h: number, ghost?: ArrayLike<number>) {
+  const cell = Math.max(4, Math.floor(Math.min(c.clientWidth / w, 900 / h)));
+  const dpr = window.devicePixelRatio || 1;
+  c.width = w * cell * dpr;
+  c.height = h * cell * dpr;
+  c.style.height = `${h * cell}px`;
+  const ctx = c.getContext('2d')!;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#07070c';
+  ctx.fillRect(0, 0, w * cell, h * cell);
+  const r = cell * 0.36;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const b = frame[y * w + x];
+      const cx = x * cell + cell / 2, cy = y * cell + cell / 2;
+      if (b === OFF || b === undefined) {
+        const g = ghost?.[y * w + x];
+        ctx.fillStyle = g !== undefined && g !== OFF ? byteToCss(g).replace('rgb', 'rgba').replace(')', ',0.22)') : '#1a1a24';
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 0.7, 0, Math.PI * 2);
+        ctx.fill();
+        continue;
+      }
+      const col = byteToCss(b);
+      ctx.shadowColor = col;
+      ctx.shadowBlur = cell * 0.6;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+  }
+  return cell;
+}
+
+/** Read-only animated preview of frames. */
+export function Preview(p: { frames: ArrayLike<number>[]; width: number; height: number; fps: number; class?: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let i = 0;
+    const draw = () => p.frames.length && drawGrid(ref.current!, p.frames[i % p.frames.length], p.width, p.height);
+    draw();
+    if (p.frames.length < 2) return;
+    const t = setInterval(() => {
+      i++;
+      draw();
+    }, 1000 / Math.max(1, p.fps));
+    return () => clearInterval(t);
+  }, [p.frames, p.width, p.height, p.fps]);
+  return <canvas ref={ref} class={`preview ${p.class ?? ''}`} />;
+}
+
+export function NotConnected(p: { role: Role }) {
+  return (
+    <p class="hint">
+      No {p.role === 'curtain' ? 'curtain' : 'star'} light connected. You can still design; use <b>Connect a light</b> at the top to send it.
+    </p>
+  );
+}
+
+export function roleLabel(d: FairyDevice) {
+  return profileFor(d.name, d.info?.model).role === 'curtain' ? 'Curtain' : 'Stars';
+}
