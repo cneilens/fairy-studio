@@ -35,6 +35,7 @@ function DeviceSettings({ d }: { d: FairyDevice }) {
       await d.send([{ data: power(true), delayMs: 80 }, ...enterLive(), ...livePixels(ups, 20).map((data) => ({ data, delayMs: 20 }))], { replace: true });
     });
   /** Temporary: red, green, blue at about 2 s each, to find which upload variant avoids a blank frame. */
+  const [testFrames, setTestFrames] = useState(6);
   const blankTest = (count: number) =>
     act.run(`Frame-limit test ${count}`, (progress) => {
       const t = prof.tree!;
@@ -203,9 +204,11 @@ function DeviceSettings({ d }: { d: FairyDevice }) {
                   at the bottom, change the two settings above.
                 </p>
                 <div class="row wrap">
-                  <button class="small" onClick={() => blankTest(9)}>Frames test 9</button>
-                  <button class="small" onClick={() => blankTest(16)}>Frames test 16</button>
-                  <button class="small" onClick={() => blankTest(32)}>Frames test 32</button>
+                  <label class="field">
+                    <span>Test frames</span>
+                    <input type="number" min={2} max={60} value={testFrames} onChange={(e) => setTestFrames(Number((e.target as HTMLInputElement).value))} />
+                  </label>
+                  <button class="small" onClick={() => blankTest(testFrames)}>Frames test</button>
                 </div>
               </>
             ) : (
