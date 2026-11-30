@@ -4,7 +4,7 @@ import { Direction, power, uploadSequence } from '../protocol/commands';
 import { DEFAULT_TREE, rotate, slide, toStrandOrder, treeCount, treePositions } from '../protocol/tree';
 import { playLive, sendBuilt, stopLive } from '../ble/lights';
 import { Store, decodeFrame, encodeFrame, profileFor, profiles, saveDesign, useStore } from '../store/store';
-import { Card, ColourPicker, Slider, Toggle, TreePreview, TREE_H, TREE_W, drawTree, treeGeometry, useAction, useDevice } from './common';
+import { Card, ColourPicker, LightSpeed, Slider, Toggle, TreePreview, TREE_H, TREE_W, drawTree, treeGeometry, useAction, useDevice, useLightFps } from './common';
 
 export interface StarEditorState {
   frames: Uint8Array[];
@@ -110,6 +110,7 @@ export function StarEditor() {
   }, [count]);
 
   const frame = s.frames[s.current] ?? blank(count);
+  const realFps = useLightFps(s.frames, s.fps, tree, d?.name);
   useEffect(() => {
     if (!playing && ref.current) drawTree(ref.current, xy, frame, onion ? s.frames[s.current - 1] : undefined, true);
   }, [frame, onion, s.current, playing, JSON.stringify(tree)]);
@@ -237,7 +238,7 @@ export function StarEditor() {
             <button class="tool" title="Clear frame" onClick={() => frameOp((f) => f.fill(OFF))}>⌫</button>
           </div>
           {playing ? (
-            <TreePreview frames={s.frames} tree={tree} fps={s.fps} class="editor" />
+            <TreePreview frames={s.frames} tree={tree} fps={realFps} class="editor" />
           ) : (
             <canvas ref={ref} class="preview tree editor" onPointerDown={down} onPointerMove={move} onPointerUp={() => (drag.current = null)} onContextMenu={(e) => e.preventDefault()} />
           )}
@@ -276,6 +277,7 @@ export function StarEditor() {
         <div class="side">
           <ColourPicker value={colour} onChange={setColour} />
           <Slider label="Speed (frames per second)" value={s.fps} min={1} max={30} onInput={(v) => starEditor.set((x) => ({ ...x, fps: v }))} />
+          {s.frames.length > 1 && <LightSpeed wanted={s.fps} real={realFps} deviceName={d?.name} />}
           <Slider label="Brightness" value={brightness} min={5} max={100} suffix="%" onInput={setBrightness} />
           <div class="row wrap">
             <button

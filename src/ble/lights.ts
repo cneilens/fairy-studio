@@ -92,6 +92,37 @@ export async function sendBuilt(
 }
 
 /** Streams frames from the app with `d1` updates, sending only pixels that change. */
+/** Measured time to send one live-pixel packet, per light. Saved so previews know before the first play. */
+export const packetTiming = new Store<Record<string, number>>({}, 'fairy.packetMs');
+/** Assumed until a light has been timed: Chrome's Bluetooth queue manages roughly one 20-byte write per 15 ms. */
+export const DEFAULT_PACKET_MS = 15;
+/** Frames per second each light is actually managing while playing live, for the UI. */
+export const liveRate = new Store<Record<string, { wanted: number; actual: number }>>({});
+
+const msPerPacket = (name?: string) => (name && packetTiming.get()[name]) || DEFAULT_PACKET_MS;
+const LEDS_PER_LIVE_PACKET = Math.floor((SMALL_PACKET - 4) / 3);
+
+/** Packets each frame needs when streamed, counting only the lights that change from the frame before. */
+export function packetsPerFrame(frames: ArrayLike<number>[], skip?: (i: number) => boolean) {
+  return frames.map((f, n) => {
+    const prev = frames.length > 1 ? frames[(n - 1 + frames.length) % frames.length] : undefined;
+    let changed = 0;
+    for (let i = 0; i < f.length; i++) if (!skip?.(i) && (!prev || prev[i] !== f[i])) changed++;
+    return Math.ceil(changed / LEDS_PER_LIVE_PACKET);
+  });
+}
+
+/**
+ * The steady speed a streamed animation can really reach. Bluetooth only carries a few lights per packet,
+ * so busy frames take longer; every frame is held for as long as the busiest one so the speed stays even.
+ */
+export function liveFps(frames: ArrayLike<number>[], fps: number, deviceName?: string, skip?: (i: number) => boolean) {
+  if (frames.length < 2) return fps;
+  const worst = Math.max(...packetsPerFrame(frames, skip));
+  const periodMs = Math.max(1000 / fps, worst * msPerPacket(deviceName));
+  return 1000 / periodMs;
+}
+
 class LivePlayer {
   private running = false;
   constructor(private d: FairyDevice) {}
@@ -99,8 +130,11 @@ class LivePlayer {
     this.running = true;
     const d = this.d;
     await d.send(enterLive(brightness), { replace: true });
+    const counts = packetsPerFrame(frames);
+    const worst = Math.max(...counts);
     let prev: Uint8Array | undefined;
     let i = 0;
+    let loopStart = performance.now(), shown = 0;
     while (this.running && d.status === 'connected') {
       const started = performance.now();
       const next = frames[i];
@@ -111,16 +145,33 @@ class LivePlayer {
         if (e instanceof Cancelled) break;
         throw e;
       }
+      const took = performance.now() - started;
+      // Learn how fast this light really takes packets, ignoring tiny frames where timer noise dominates.
+      if (packets.length >= 8) {
+        const old = msPerPacket(d.name);
+        packetTiming.set((t) => ({ ...t, [d.name]: Math.round((old * 0.7 + (took / packets.length) * 0.3) * 10) / 10 }));
+      }
       prev = next;
       i++;
+      shown++;
       if (i >= frames.length) {
         if (!loop || frames.length === 1) break;
         i = 0;
+        const actual = (shown * 1000) / (performance.now() - loopStart);
+        liveRate.set((r) => ({ ...r, [d.name]: { wanted: fps, actual: Math.round(actual * 10) / 10 } }));
+        loopStart = performance.now();
+        shown = 0;
       }
-      const wait = 1000 / fps - (performance.now() - started);
+      // Hold every frame for the same time: the wanted speed, or the busiest frame's send time if that's longer.
+      const period = Math.max(1000 / fps, worst * msPerPacket(d.name));
+      const wait = period - (performance.now() - started);
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     }
     this.running = false;
+    liveRate.set((r) => {
+      const { [d.name]: _, ...rest } = r;
+      return rest;
+    });
   }
   stop() {
     this.running = false;

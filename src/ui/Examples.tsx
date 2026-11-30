@@ -9,7 +9,8 @@ import { DEFAULT_TREE, toStrandOrder, treeCount } from '../protocol/tree';
 import { playLive, sendBuilt, stopLive } from '../ble/lights';
 import { encodeFrame, profileFor, profiles, saveDesign, useStore } from '../store/store';
 import { editor, fitFrame, loadFrames } from './editor';
-import { Card, Preview, Slider, TreePreview, useAction, useDevice } from './common';
+import { Card, LightSpeed, Preview, Slider, TreePreview, useAction, useDevice, useLightFps } from './common';
+import { TreeLayout } from '../protocol/tree';
 import { openInStarEditor } from './StarEditor';
 
 type Filter = 'all' | Theme;
@@ -129,7 +130,7 @@ export function StarExamples(p: { onEdit?: () => void }) {
           .filter((e) => matches(e, theme, kind))
           .map((e) => (
             <div class="design">
-              <TreePreview frames={e.built} tree={tree} fps={fpsOf(e.fps)} />
+              <StarCardPreview frames={e.built} tree={tree} fps={fpsOf(e.fps)} deviceName={d?.name} animated={e.animated} />
               <b>{e.name}</b>
               <small>
                 {THEMES[e.theme]} · {e.animated ? `${e.built.length} frames` : 'still'}
@@ -194,5 +195,16 @@ export function StarExamples(p: { onEdit?: () => void }) {
       </div>
       <p class="hint">Patterns play on the strands, following the wiring set in Settings. The star on top has its own setting (warm white or colour) above.</p>
     </Card>
+  );
+}
+
+/** Shows a star example at the speed the light will really manage. */
+function StarCardPreview(p: { frames: Uint8Array[]; tree: TreeLayout; fps: number; deviceName?: string; animated: boolean }) {
+  const real = useLightFps(p.frames, p.fps, p.tree, p.deviceName);
+  return (
+    <>
+      <TreePreview frames={p.frames} tree={p.tree} fps={real} />
+      {p.animated && <LightSpeed wanted={p.fps} real={real} />}
+    </>
   );
 }

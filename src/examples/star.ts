@@ -270,51 +270,6 @@ const MORE_STAR_EXAMPLES: StarExample[] = [
   ex('thanksgiving', 's-tg-drift', 'Leaves drifting down', true, 10, fx.drip([GOLD], OFF, [RED, ORANGE, GOLD, AMBER], 2, 27)),
 ];
 
-// ---------------------------------------------------------------- star topper animations
-/** Colour for star LED `i` (0 to t.topper - 1, around the outline) in frame `f`. */
-type TopperFx = (i: number, f: number, t: TreeLayout) => number;
-
-const mod = (a: number, n: number) => ((a % n) + n) % n;
-/** Deterministic 0-1 noise for twinkles. */
-const hash = (i: number, f: number, seed: number) => {
-  let h = (i * 374761393 + f * 668265263 + seed * 1274126177) >>> 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
-  return ((h ^ (h >>> 16)) >>> 0) / 0xffffffff;
-};
-
-const top = {
-  solid: (c: number): TopperFx => () => c,
-  /** Blocks of colour rotate around the star. */
-  spin: (cols: Cols, size = 3, dir = 1): TopperFx => (i, f) => cols[Math.floor(mod(i - dir * f, size * cols.length) / size)],
-  /** A bright head with a short tail races around the outline. */
-  chase: (base: number, head: number, len = 4): TopperFx => (i, f, t) => {
-    const d = mod(f - i, Math.max(1, t.topper));
-    return d === 0 ? WHITE : d < len ? head : base;
-  },
-  /** Random sparkles over a base colour. */
-  twinkle: (base: number, sparkle: Cols, density = 0.25, seed = 1): TopperFx => (i, f) =>
-    hash(i, f, seed) < density ? sparkle[Math.floor(hash(i, f, seed + 7) * sparkle.length)] : base,
-  /** The whole star steps through colours. */
-  pulse: (cols: Cols, hold = 2): TopperFx => (_i, f) => cols[Math.floor(f / hold) % cols.length],
-  /** The outline fills up LED by LED, then empties. */
-  fill: (on: number, off: number): TopperFx => (i, f, t) => {
-    const n = Math.max(1, t.topper), k = mod(f, 2 * n);
-    return k < n ? (i <= k ? on : off) : i <= k - n ? off : on;
-  },
-  /** Left and right halves swap colours. */
-  halves: (a: number, b: number): TopperFx => (i, f, t) => ((i < t.topper / 2) !== (f % 2 === 1) ? a : b),
-};
-
-/** Repeats a strand pattern for `frames` frames, drawing the star with its own animation on top. */
-const withTop = (strands: (t: TreeLayout) => Uint8Array[], star: TopperFx, frames: number) => (t: TreeLayout) => {
-  const base = strands(t);
-  return Array.from({ length: frames }, (_, f) => {
-    const fr = base[f % base.length].slice();
-    for (let i = 0; i < t.topper; i++) fr[topperIndex(t, i)] = star(i, f, t);
-    return fr;
-  });
-};
-
 /** Every strand lights one more random LED each frame until the tree is full, then it clears. */
 const accumulate = (cols: Cols, seed = 3) => (t: TreeLayout) => {
   const r = rng(seed);
@@ -355,47 +310,33 @@ const CHRISTMAS_STAR_EXAMPLES: StarExample[] = [
   ex('christmas', 's-xmas-nordic', 'Nordic red and white', false, 1, fx.bands([W_], [R_, R_, W_], 2)),
 
   ex('christmas', 's-xmas-star-spin', 'Holly berries flowing down', true, 8, fx.chase([Y_], [G_, G_, R_], 1)),
-  ex('christmas', 's-xmas-star-twinkle', 'Twinkling coloured bulbs', true, 6, withTop(fx.twinkle([Y_], W_, [R_, G_, BLUE, Y_], 0.12, 31), top.twinkle(Y_, [W_], 0.3, 4), 16)),
-  ex('christmas', 's-xmas-chase-down', 'Red, green and white chase', true, 8, withTop(fx.chase([Y_], [R_, G_, W_], 3), top.chase(Y_, R_), 24)),
+  ex('christmas', 's-xmas-star-twinkle', 'Twinkling coloured bulbs', true, 6, fx.twinkle([Y_], W_, [R_, G_, BLUE, Y_], 0.12, 31)),
+  ex('christmas', 's-xmas-chase-down', 'Red, green and white chase', true, 8, fx.chase([Y_], [R_, G_, W_], 3)),
   ex('christmas', 's-xmas-grow', 'Tree grows from the bottom', true, 10, fx.rise([Y_], [G_, OFF], 2)),
-  ex('christmas', 's-xmas-shooting', 'Shooting stars', true, 14, withTop(fx.meteor([W_], [W_, CYAN, Y_], 41), top.pulse([Y_, W_], 3), 60)),
-  ex('christmas', 's-xmas-barber', 'Candy cane barber pole', true, 8, withTop(fx.spiralSpin([R_], [R_, W_], 3), top.halves(R_, W_), 6)),
-  ex('christmas', 's-xmas-waves', 'Christmas colour waves', true, 8, withTop(fx.chase([Y_], [R_, G_, Y_], 6), top.spin([R_, G_, Y_], 4), 18)),
-  ex('christmas', 's-xmas-tinsel-drip', 'Gold tinsel dripping on green', true, 10, withTop(fx.drip([Y_], G_, [Y_, W_], 3, 51), top.twinkle(Y_, [W_, AMBER], 0.3, 8), 40)),
-  ex('christmas', 's-xmas-decorate', 'Decorating the tree', true, 6, withTop(accumulate([R_, G_, Y_, BLUE, W_, MAGENTA], 61), top.fill(Y_, OFF), 28)),
-  ex('christmas', 's-xmas-rainbow-spin', 'Rainbow spin', true, 5, withTop(fx.spin([Y_], [R_, ORANGE, Y_, G_, CYAN, BLUE, PURPLE, MAGENTA, W_]), top.spin([R_, Y_, G_, BLUE, MAGENTA], 2), 9)),
-  ex('christmas', 's-xmas-flash', 'Red and green flashing', true, 2, withTop((t) => render(t, 2, (p, f) => (p.part === 'topper' ? Y_ : (p.strand + f) % 2 ? R_ : G_)), top.halves(R_, G_), 2)),
-  ex('christmas', 's-xmas-snowstorm', 'Snowstorm on blue', true, 10, withTop(fx.drip([W_], BLUE, [W_], 2, 71), top.twinkle(W_, [CYAN, BLUE], 0.3, 9), 40)),
-  ex('christmas', 's-xmas-santa', "Santa's red and white chase", true, 10, withTop(fx.chase([W_], [R_, R_, W_], 2), top.chase(R_, W_, 5), 24)),
-  ex('christmas', 's-xmas-holly-twinkle', 'Twinkling holly', true, 6, withTop(fx.twinkle([R_], G_, [R_, R_, W_], 0.1, 81), top.pulse([R_, Y_], 2), 16)),
-  ex('christmas', 's-xmas-aurora', 'Northern lights', true, 8, withTop(fx.chase([CYAN], [G_, G_, CYAN, BLUE, PURPLE, BLUE, CYAN], 3), top.spin([G_, CYAN, BLUE, PURPLE], 3), 21)),
-  ex('christmas', 's-xmas-comet', 'Red, green and white spin', true, 8, withTop(fx.spin([Y_], [R_, R_, R_, G_, G_, G_, W_, W_, W_]), top.chase(OFF, Y_, 8), 24)),
+  ex('christmas', 's-xmas-shooting', 'Shooting stars', true, 14, fx.meteor([W_], [W_, CYAN, Y_], 41)),
+  ex('christmas', 's-xmas-barber', 'Candy cane barber pole', true, 8, fx.spiralSpin([R_], [R_, W_], 3)),
+  ex('christmas', 's-xmas-waves', 'Christmas colour waves', true, 8, fx.chase([Y_], [R_, G_, Y_], 6)),
+  ex('christmas', 's-xmas-tinsel-drip', 'Gold tinsel dripping on green', true, 10, fx.drip([Y_], G_, [Y_, W_], 3, 51)),
+  ex('christmas', 's-xmas-decorate', 'Decorating the tree', true, 6, accumulate([R_, G_, Y_, BLUE, W_, MAGENTA], 61)),
+  ex('christmas', 's-xmas-rainbow-spin', 'Rainbow spin', true, 5, fx.spin([Y_], [R_, ORANGE, Y_, G_, CYAN, BLUE, PURPLE, MAGENTA, W_])),
+  ex('christmas', 's-xmas-flash', 'Red and green flashing', true, 2, (t) => render(t, 2, (p, f) => (p.part === 'topper' ? Y_ : (p.strand + f) % 2 ? R_ : G_))),
+  ex('christmas', 's-xmas-snowstorm', 'Snowstorm on blue', true, 10, fx.drip([W_], BLUE, [W_], 2, 71)),
+  ex('christmas', 's-xmas-santa', "Santa's red and white chase", true, 10, fx.chase([W_], [R_, R_, W_], 2)),
+  ex('christmas', 's-xmas-holly-twinkle', 'Twinkling holly', true, 6, fx.twinkle([R_], G_, [R_, R_, W_], 0.1, 81)),
+  ex('christmas', 's-xmas-aurora', 'Northern lights', true, 8, fx.chase([CYAN], [G_, G_, CYAN, BLUE, PURPLE, BLUE, CYAN], 3)),
+  ex('christmas', 's-xmas-comet', 'Red, green and white spin', true, 8, fx.spin([Y_], [R_, R_, R_, G_, G_, G_, W_, W_, W_])),
 ];
 
 /** Older animations whose star stood still now animate it too. */
-const STAR_MOTION: Record<string, TopperFx> = {
-  's-xmas-snow': top.twinkle(WHITE, [CYAN, GOLD], 0.3, 21),
-  's-xmas-spin': top.spin([GOLD, WHITE], 3),
-  's-xmas-garland': top.chase(GOLD, WHITE, 6),
-  's-ny-meteors': top.twinkle(WHITE, [CYAN, MAGENTA, GOLD], 0.4, 22),
-  's-hw-bats': top.pulse([ORANGE, OFF, ORANGE, ORANGE], 2),
-  's-hw-chase': top.spin([ORANGE, PURPLE, GREEN], 3),
-  's-tg-spin': top.spin([GOLD, ORANGE], 3),
-  's-tg-chase': top.chase(GOLD, RED, 5),
-  's-tg-drift': top.fill(GOLD, ORANGE),
-};
+/** The star on top isn't addressable (only warm white, colour or off), so it's drawn as one steady colour. */
+const steadyTop = (e: StarExample): StarExample => ({
+  ...e,
+  frames: (t) =>
+    e.frames(t).map((f) => {
+      const fr = f.slice();
+      for (let i = 0; i < t.topper; i++) fr[topperIndex(t, i)] = GOLD;
+      return fr;
+    }),
+});
 
-const animateStar = (e: StarExample): StarExample => {
-  const fxTop = STAR_MOTION[e.id];
-  if (!fxTop) return e;
-  return {
-    ...e,
-    frames: (t) => {
-      const base = e.frames(t);
-      const frames = Math.ceil(Math.max(base.length, 2 * t.topper) / base.length) * base.length;
-      return withTop(() => base, fxTop, frames)(t);
-    },
-  };
-};
-
-export const STAR_EXAMPLES: StarExample[] = [...BASE_STAR_EXAMPLES, ...MORE_STAR_EXAMPLES, ...CHRISTMAS_STAR_EXAMPLES].map(animateStar);
+export const STAR_EXAMPLES: StarExample[] = [...BASE_STAR_EXAMPLES, ...MORE_STAR_EXAMPLES, ...CHRISTMAS_STAR_EXAMPLES].map(steadyTop);

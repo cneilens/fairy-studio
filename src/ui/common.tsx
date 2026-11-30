@@ -2,7 +2,7 @@ import { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { OFF, PALETTE, WHITE, byteToCss, MAX_HUE_BYTE } from '../protocol/colour';
 import { FairyDevice } from '../ble/device';
-import { deviceFor, deviceTick, devices } from '../ble/lights';
+import { deviceFor, deviceTick, devices, liveFps, liveRate, packetTiming } from '../ble/lights';
 import { Role, useStore, profileFor } from '../store/store';
 import { TreeLayout, starOutline, treePositions } from '../protocol/tree';
 
@@ -221,21 +221,24 @@ export const TREE_W = 360;
 export const TREE_H = 400;
 
 /** Screen positions (in a 360 × 400 box) of every LED: the star outline on top, strands fanning down like a cone. */
-export function treeGeometry(t: TreeLayout): [number, number][] {
+/** Screen positions for every LED; star-on-top LEDs are flagged because the light can't animate them. */
+export function treeGeometry(t: TreeLayout): TreeXY[] {
   const W = TREE_W, H = TREE_H;
   const cx = W / 2, starR = 40, starY = starR + 6, top = starY + starR * 0.85, bottom = H - 16;
   const outline = starOutline(t.topper);
   return treePositions(t).map((q) => {
-    if (q.part === 'topper') return [cx + outline[q.i][0] * starR, starY + outline[q.i][1] * starR];
+    if (q.part === 'topper') return [cx + outline[q.i][0] * starR, starY + outline[q.i][1] * starR, true];
     const spread = t.strands > 1 ? q.strand / (t.strands - 1) - 0.5 : 0;
     const d = (q.depth + 0.5) / t.perStrand;
     const width = starR * 1.2 + (W - 40 - starR * 1.2) * d;
-    return [cx + spread * width, top + d * (bottom - top)];
+    return [cx + spread * width, top + d * (bottom - top), false];
   });
 }
+export type TreeXY = [number, number, boolean];
+const STAR_CSS = '#ffcf70';
 
 /** Draws one frame of a tree onto a canvas sized for TREE_W × TREE_H. */
-export function drawTree(c: HTMLCanvasElement, xy: [number, number][], f: ArrayLike<number>, ghost?: ArrayLike<number>, big = false) {
+export function drawTree(c: HTMLCanvasElement, xy: TreeXY[], f: ArrayLike<number>, ghost?: ArrayLike<number>, big = false) {
   const dpr = window.devicePixelRatio || 1;
   if (c.width !== TREE_W * dpr) {
     c.width = TREE_W * dpr;
@@ -245,12 +248,14 @@ export function drawTree(c: HTMLCanvasElement, xy: [number, number][], f: ArrayL
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#07070c';
   ctx.fillRect(0, 0, TREE_W, TREE_H);
-  xy.forEach(([x, y], k) => {
-    const b = f[k];
-    const lit = b !== undefined && b !== OFF;
-    const g = ghost?.[k];
-    ctx.fillStyle = lit ? byteToCss(b) : g !== undefined && g !== OFF ? byteToCss(g).replace('rgb', 'rgba').replace(')', ',0.3)') : '#1d1d28';
-    ctx.shadowColor = lit ? byteToCss(b) : 'transparent';
+  xy.forEach(([x, y, isStar], k) => {
+    // The star on top shows one steady colour of its own, whatever the frame holds.
+    const b = isStar ? 0 : f[k];
+    const lit = isStar || (b !== undefined && b !== OFF);
+    const g = isStar ? undefined : ghost?.[k];
+    const css = isStar ? STAR_CSS : lit ? byteToCss(b) : '';
+    ctx.fillStyle = lit ? css : g !== undefined && g !== OFF ? byteToCss(g).replace('rgb', 'rgba').replace(')', ',0.3)') : '#1d1d28';
+    ctx.shadowColor = lit ? css : 'transparent';
     ctx.shadowBlur = lit ? 6 : 0;
     ctx.beginPath();
     ctx.arc(x, y, lit ? (big ? 3.6 : 3) : big ? 2.6 : 2, 0, Math.PI * 2);
@@ -275,4 +280,28 @@ export function TreePreview(p: { frames: ArrayLike<number>[]; tree: TreeLayout; 
     return () => clearInterval(timer);
   }, [p.frames, p.tree, p.fps]);
   return <canvas ref={ref} class={`preview tree ${p.class ?? ''}`} />;
+}
+
+/**
+ * The speed a star animation really runs at when played from the browser. Only the strands are sent
+ * (the star on top isn't addressable), and Bluetooth limits how many lights can change per second.
+ */
+export function useLightFps(frames: ArrayLike<number>[], fps: number, tree: TreeLayout, deviceName?: string) {
+  useStore(packetTiming);
+  const pos = treePositions(tree);
+  const skip = (i: number) => pos[i]?.part === 'topper';
+  return liveFps(frames, fps, deviceName, skip);
+}
+
+/** Explains when Bluetooth slows an animation down, and shows the speed the light is managing while it plays. */
+export function LightSpeed(p: { wanted: number; real: number; deviceName?: string }) {
+  const rates = useStore(liveRate);
+  const now = p.deviceName ? rates[p.deviceName] : undefined;
+  const slowed = p.real < p.wanted - 0.05;
+  return (
+    <small class="hint">
+      {slowed ? `On the light: ${p.real.toFixed(1)} frames/s (Bluetooth can't send it faster; ${p.wanted} asked for)` : `On the light: ${p.wanted} frames/s`}
+      {now && ` · playing now at ${now.actual} frames/s`}
+    </small>
+  );
 }
