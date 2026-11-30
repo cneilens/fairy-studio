@@ -19,6 +19,7 @@ export const PALETTE: Record<string, number> = {
   P: 135, // purple
   M: 150, // magenta
   K: 168, // pink
+  S: 24, // skin: warm yellow, because pink-red faces look too deep on the lights
 };
 
 export function parseArt(rows: string[]): Uint8Array {
