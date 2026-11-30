@@ -35,15 +35,15 @@ function DeviceSettings({ d }: { d: FairyDevice }) {
       await d.send([{ data: power(true), delayMs: 80 }, ...enterLive(), ...livePixels(ups, 20).map((data) => ({ data, delayMs: 20 }))], { replace: true });
     });
   /** Temporary: red, green, blue at about 2 s each, to find which upload variant avoids a blank frame. */
-  const blankTest = (variant: 'vendor' | 'zero' | 'fill0') =>
-    act.run(`Blank-frame test ${variant}`, (progress) => {
+  const blankTest = (count: number) =>
+    act.run(`Frame-limit test ${count}`, (progress) => {
       const t = prof.tree!;
       const n = t.strands * t.perStrand;
-      const frames = [0, 60, 120].map((c) => new Uint8Array(n).fill(c));
+      const frames = Array.from({ length: count }, (_, k) => new Uint8Array(n).fill(k === count - 1 ? WHITE : [0, 60, 120][k % 3]));
       stopLive(d);
       return sendBuilt(
         d,
-        (max) => [{ data: power(true), delayMs: 80 }, ...uploadSequence(frames, { speed: 50, direction: Direction.Static, brightness: 100, maxPacket: max, variant })],
+        (max) => [{ data: power(true), delayMs: 80 }, ...uploadSequence(frames, { speed: 75, direction: Direction.Static, brightness: 100, maxPacket: max })],
         { replace: true, onProgress: progress },
       );
     });
@@ -203,9 +203,9 @@ function DeviceSettings({ d }: { d: FairyDevice }) {
                   at the bottom, change the two settings above.
                 </p>
                 <div class="row wrap">
-                  <button class="small" onClick={() => blankTest('vendor')}>Blank test A</button>
-                  <button class="small" onClick={() => blankTest('zero')}>Blank test B</button>
-                  <button class="small" onClick={() => blankTest('fill0')}>Blank test C</button>
+                  <button class="small" onClick={() => blankTest(9)}>Frames test 9</button>
+                  <button class="small" onClick={() => blankTest(16)}>Frames test 16</button>
+                  <button class="small" onClick={() => blankTest(32)}>Frames test 32</button>
                 </div>
               </>
             ) : (
