@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { DEFAULT_CURTAIN_LAYOUT, Layout } from '../protocol/layout';
+import { DEFAULT_TREE, TreeLayout, treeCount } from '../protocol/tree';
+import { PatternSpec } from '../image/patterns';
 import { TextMode, Direction, TopperMode } from '../protocol/commands';
 import { fromHex, toHex } from '../protocol/frame';
 
@@ -52,6 +54,8 @@ export interface Profile {
   layout: Layout;
   /** LED count for strings that are not grids (stars). */
   ledCount: number;
+  /** Star topper + strands shape; when set, ledCount follows it. */
+  tree?: TreeLayout;
   /** How many built-in effects to offer; the lights don't report this. */
   maxScene: number;
   sceneNames: Record<number, string>;
@@ -63,7 +67,19 @@ export interface Profile {
   version?: number;
 }
 
-const PROFILE_VERSION = 3;
+const PROFILE_VERSION = 5;
+
+/** The star light's 8 built-in modes, in the usual order for 8-function light controllers. */
+export const STAR_EFFECT_NAMES: Record<number, string> = {
+  1: 'Combination',
+  2: 'In waves',
+  3: 'Sequential',
+  4: 'Slo-glo',
+  5: 'Chasing / flash',
+  6: 'Slow fade',
+  7: 'Twinkle / flash',
+  8: 'Steady on',
+};
 
 /** Best guess from the light's name; both tested models start with PBESL, so the model can't tell them apart. */
 export function guessRole(name: string, _model?: string): Role {
@@ -76,9 +92,10 @@ export function defaultProfile(name: string, model?: string): Profile {
   return {
     role,
     layout: { ...DEFAULT_CURTAIN_LAYOUT },
-    ledCount: 400,
-    maxScene: 30,
-    sceneNames: {},
+    ledCount: role === 'star' ? treeCount(DEFAULT_TREE) : 400,
+    tree: role === 'star' ? { ...DEFAULT_TREE } : undefined,
+    maxScene: role === 'star' ? 8 : 30,
+    sceneNames: role === 'star' ? { ...STAR_EFFECT_NAMES } : {},
     favourites: [],
     packet: 'auto',
     brightness: 80,
@@ -93,6 +110,14 @@ function upgrade(p: Profile): Profile {
   const out: Profile = { ...p, maxScene: p.maxScene ?? 30, sceneNames: p.sceneNames ?? {}, favourites: p.favourites ?? [], version: PROFILE_VERSION };
   // Version 1 defaulted to a 40×20 curtain before the real lights were known.
   if (p.role === 'curtain' && p.layout.width === 40 && p.layout.height === 20) out.layout = { ...p.layout, width: 20, height: 20 };
+  if (p.role === 'star') {
+    // Earlier versions assumed 9 strands of 40 and up to 30 effects; the real light has ~35 per strand and 8 modes.
+    const tree = !p.tree || p.tree.perStrand === 40 ? { ...DEFAULT_TREE, ...(p.tree ?? {}), perStrand: DEFAULT_TREE.perStrand } : p.tree;
+    out.tree = tree;
+    out.ledCount = treeCount(tree);
+    if (!p.maxScene || p.maxScene === 30) out.maxScene = 8;
+    out.sceneNames = { ...STAR_EFFECT_NAMES, ...(p.sceneNames ?? {}) };
+  }
   return out;
 }
 
@@ -116,6 +141,7 @@ export interface Design {
   height: number;
   frames: string[];
   fps: number;
+  pattern?: PatternSpec;
   createdAt: number;
 }
 

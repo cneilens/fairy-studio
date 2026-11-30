@@ -32,7 +32,7 @@ function describe(a?: LightAction) {
 function ActionEditor(p: { role: Role; value?: LightAction; onChange: (a?: LightAction) => void }) {
   const lib = useStore(library);
   const a = p.value;
-  const designs = lib.designs.filter((d) => d.kind !== 'pattern');
+  const designs = lib.designs.filter((d) => (p.role === 'star' ? d.kind === 'pattern' : d.kind !== 'pattern'));
   const patch = (x: Partial<LightAction>) => p.onChange({ ...a!, ...x } as LightAction);
   return (
     <div class="action-editor">
@@ -48,7 +48,10 @@ function ActionEditor(p: { role: Role; value?: LightAction; onChange: (a?: Light
                 ['design', 'Saved picture / animation'],
                 ['text', 'Text'],
               ] as [string, string][])
-            : ([['builtin', 'Built-in effect']] as [string, string][])),
+            : ([
+                ['builtin', 'Built-in effect'],
+                ['design', 'Saved custom pattern'],
+              ] as [string, string][])),
         ]}
         onChange={(t) => p.onChange(t === 'none' ? undefined : { ...DEFAULTS[t as LightAction['type']] })}
       />

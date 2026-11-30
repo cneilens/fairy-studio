@@ -4,6 +4,7 @@ import { devices, deviceTick, removeDevice, stopLive } from '../ble/lights';
 import { enterLive, livePixels, power } from '../protocol/commands';
 import { frame, fromHex } from '../protocol/frame';
 import { GRID_PRESETS, ledIndex } from '../protocol/layout';
+import { DEFAULT_TREE, TreeLayout, strandIndex, topperIndex, treeCount } from '../protocol/tree';
 import { WHITE } from '../protocol/colour';
 import { Role, profileFor, profiles, updateProfile, useStore } from '../store/store';
 import { Card, Select, Slider, Toggle, useAction } from './common';
@@ -16,6 +17,29 @@ function DeviceSettings({ d }: { d: FairyDevice }) {
   const setLayout = (patch: Partial<typeof l>) => set({ layout: { ...l, ...patch } });
   const act = useAction();
   const preset = GRID_PRESETS.find((g) => g.width === l.width && g.height === l.height);
+
+  const setTree = (patch: Partial<TreeLayout>) => {
+    const tree = { ...(prof.tree ?? DEFAULT_TREE), ...patch };
+    set({ tree, ledCount: treeCount(tree) });
+  };
+  const treeTest = () =>
+    act.run('Lighting the tree', async () => {
+      const t = prof.tree!;
+      stopLive(d);
+      const ups = [
+        ...Array.from({ length: t.topper }, (_, i) => ({ index: topperIndex(t, i), colour: 0 })),
+        ...Array.from({ length: t.perStrand }, (_, k) => ({ index: strandIndex(t, 0, k), colour: 60 })),
+        ...Array.from({ length: t.perStrand }, (_, k) => ({ index: strandIndex(t, 1, k), colour: 120 })),
+        ...Array.from({ length: t.strands }, (_, s) => ({ index: strandIndex(t, s, 0), colour: WHITE })),
+      ];
+      await d.send([{ data: power(true), delayMs: 80 }, ...enterLive(), ...livePixels(ups, 20).map((data) => ({ data, delayMs: 20 }))], { replace: true });
+    });
+  const countTest = () =>
+    act.run('Marking every 10th light', async () => {
+      stopLive(d);
+      const marks = Array.from({ length: Math.ceil(prof.ledCount / 10) + 1 }, (_, i) => ({ index: i * 10, colour: i % 5 === 0 ? 0 : WHITE }));
+      await d.send([{ data: power(true), delayMs: 80 }, ...enterLive(), ...livePixels(marks, 20).map((data) => ({ data, delayMs: 20 }))], { replace: true });
+    });
 
   const gridTest = () =>
     act.run('Lighting corners', async () => {
@@ -117,8 +141,65 @@ function DeviceSettings({ d }: { d: FairyDevice }) {
           </div>
         ) : (
           <div class="col">
+            <Toggle
+              label="Star topper with hanging strands"
+              checked={!!prof.tree}
+              onChange={(v) => set(v ? { tree: { ...DEFAULT_TREE }, ledCount: treeCount(DEFAULT_TREE) } : { tree: undefined })}
+            />
+            {prof.tree ? (
+              <>
+                <div class="row">
+                  <label class="field">
+                    <span>Star LEDs</span>
+                    <input type="number" min={0} max={200} value={prof.tree.topper} onChange={(e) => setTree({ topper: Number((e.target as HTMLInputElement).value) })} />
+                  </label>
+                  <label class="field">
+                    <span>Strands</span>
+                    <input type="number" min={1} max={40} value={prof.tree.strands} onChange={(e) => setTree({ strands: Number((e.target as HTMLInputElement).value) })} />
+                  </label>
+                  <label class="field">
+                    <span>LEDs per strand</span>
+                    <input type="number" min={1} max={300} value={prof.tree.perStrand} onChange={(e) => setTree({ perStrand: Number((e.target as HTMLInputElement).value) })} />
+                  </label>
+                </div>
+                <Select
+                  label="Star is wired"
+                  value={prof.tree.topperFirst ? 'first' : 'last'}
+                  options={[
+                    ['first', 'Before the strands'],
+                    ['last', 'After the strands'],
+                  ]}
+                  onChange={(v) => setTree({ topperFirst: v === 'first' })}
+                />
+                <Select
+                  label="Strands are wired"
+                  value={prof.tree.strandOrder}
+                  options={[
+                    ['down', 'Top to bottom'],
+                    ['up', 'Bottom to top'],
+                    ['zigzag', 'Zig-zag (down, up, down…)'],
+                  ]}
+                  onChange={(v) => setTree({ strandOrder: v })}
+                />
+                <p class="hint">Total {treeCount(prof.tree)} LEDs.</p>
+                <button disabled={d.status !== 'connected'} onClick={treeTest}>
+                  Test tree wiring
+                </button>
+                <p class="hint">
+                  Expect a red star, a green first strand, a blue second strand, and a white light at the top of every strand. If the star stays dark or the white lights are
+                  at the bottom, change the two settings above.
+                </p>
+              </>
+            ) : (
+              <>
+                <Slider label="Number of lights" value={prof.ledCount} min={5} max={1000} onInput={(v) => set({ ledCount: v })} />
+                <button disabled={d.status !== 'connected'} onClick={countTest}>
+                  Mark every 10th light
+                </button>
+                <p class="hint">Lights 0, 50, 100… turn red and every other 10th turns white, so you can count the string.</p>
+              </>
+            )}
             <Slider label="Number of built-in effects to show" value={prof.maxScene} min={5} max={120} onInput={(v) => set({ maxScene: v })} />
-            <p class="hint">This light shows solid colours and built-in effects only; it can't display custom patterns. The light doesn't say how many effects it has.</p>
           </div>
         )}
       </div>

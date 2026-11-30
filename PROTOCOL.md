@@ -123,7 +123,7 @@ Curtain LEDs are wired down each column, then across: LED number = `x × height 
 
 ## Unknowns
 
-- **The 8D1A star light (PBESL14) can't be drawn on from here.** Power, solid colour, built-in scenes, speed and the star-on-top mode work, but it ignored every per-LED method tried while someone watched it: live `d1` pixels, a hue-mode `d0`/`da` picture upload and the vendor's "DIY 1" block colours (`0d`). The vendor app can draw on it, so it uses a method not yet identified; a Bluetooth HCI capture of the vendor app drawing would show it. The 28E2 curtain is 20 × 20 (owner confirmed).
+- **The 8D1A star light (PBESL14): strand drawing not working yet.** The product is a star on top plus 9 strands with about 317 programmable LEDs; the star itself only has warm white / colour / off modes. Its 8 built-in modes are combination, in waves, sequential, slo-glo, chasing/flash, slow fade, twinkle/flash and steady on. Power, solid colour, built-in scenes, speed and the star-on-top mode work, but it ignored every per-LED method tried while someone watched it: live `d1` pixels, a hue-mode `d0`/`da` picture upload and the vendor's "DIY 1" block colours (`0d`). The vendor app can draw on the strands, so it uses a method not yet identified; a Bluetooth HCI capture of the vendor app drawing would show it. The 28E2 curtain is 20 × 20 (owner confirmed).
 - How many built-in patterns each light has. The controller does not clamp scene numbers.
 - The meaning of the first three status bytes and of replies to `04`, `06`, `07` and `10`.
 - The largest number of frames a light will store. Live playback avoids this limit.

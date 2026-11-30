@@ -20,6 +20,7 @@ import {
 } from './commands';
 import { ledIndex, toLedOrder, DEFAULT_CURTAIN_LAYOUT } from './layout';
 import { OFF, WHITE, rgbToByte, byteToRgb } from './colour';
+import { TreeLayout, strandIndex, toStrandOrder, topperIndex, treeCount, treePositions } from './tree';
 
 // Golden packets were captured from the vendor app by github.com/yamatt/curtains (NOTES.md)
 // and github.com/Craterbrain/fairy-lights (PROTOCOL.md), or from a real 8D1A star string.
@@ -161,3 +162,28 @@ describe('colour', () => {
   it('round-trips hue bytes for previews', () => expect(byteToRgb(60)).toEqual([0, 255, 0]));
 });
 
+describe('tree layout', () => {
+  const t = { topper: 24, strands: 9, perStrand: 40, topperFirst: true, strandOrder: 'down' as const };
+  it('counts 384 LEDs and maps positions both ways', () => {
+    const pos = treePositions(t);
+    expect(treeCount(t)).toBe(384);
+    expect(pos[0]).toEqual({ part: 'topper', i: 0 });
+    expect(pos[24]).toEqual({ part: 'strand', strand: 0, depth: 0 });
+    expect(strandIndex(t, 1, 0)).toBe(64);
+    pos.forEach((p, i) => p.part === 'strand' && expect(strandIndex(t, p.strand, p.depth)).toBe(i));
+  });
+  it('sends only the strands, in wiring order', () => {
+    const depthOf = (tt: TreeLayout) => treePositions(tt).map((p) => (p.part === 'topper' ? 255 : p.depth));
+    const out = toStrandOrder(t, depthOf(t));
+    expect(out.length).toBe(360);
+    expect(Array.from(out.slice(0, 3))).toEqual([0, 1, 2]);
+    const up = { ...t, strandOrder: 'up' as const };
+    expect(Array.from(toStrandOrder(up, depthOf(up)).slice(0, 3))).toEqual([39, 38, 37]);
+  });
+  it('handles zig-zag strands and a star wired last', () => {
+    const z = { ...t, topperFirst: false, strandOrder: 'zigzag' as const };
+    expect(strandIndex(z, 0, 0)).toBe(0);
+    expect(strandIndex(z, 1, 0)).toBe(79);
+    expect(topperIndex(z, 0)).toBe(360);
+  });
+});
