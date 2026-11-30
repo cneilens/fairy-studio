@@ -20,7 +20,7 @@ import {
 } from './commands';
 import { ledIndex, toLedOrder, DEFAULT_CURTAIN_LAYOUT } from './layout';
 import { OFF, WHITE, rgbToByte, byteToRgb } from './colour';
-import { TreeLayout, strandIndex, toStrandOrder, topperIndex, treeCount, treePositions } from './tree';
+import { TreeLayout, rotate, slide, strandIndex, toStrandOrder, topperIndex, treeCount, treePositions } from './tree';
 
 // Golden packets were captured from the vendor app by github.com/yamatt/curtains (NOTES.md)
 // and github.com/Craterbrain/fairy-lights (PROTOCOL.md), or from a real 8D1A star string.
@@ -179,6 +179,16 @@ describe('tree layout', () => {
     expect(Array.from(out.slice(0, 3))).toEqual([0, 1, 2]);
     const up = { ...t, strandOrder: 'up' as const };
     expect(Array.from(toStrandOrder(up, depthOf(up)).slice(0, 3))).toEqual([39, 38, 37]);
+  });
+  it('rotates colours round the strands and slides them down', () => {
+    const small: TreeLayout = { topper: 2, strands: 3, perStrand: 2, topperFirst: true, strandOrder: 'down' };
+    const f = Uint8Array.from(treePositions(small), (p) => (p.part === 'topper' ? 9 : p.strand * 10 + p.depth));
+    const r = f.slice();
+    rotate(small, r, 1);
+    expect(Array.from(r)).toEqual([9, 9, 20, 21, 0, 1, 10, 11]);
+    const d = f.slice();
+    slide(small, d, 1);
+    expect(Array.from(d)).toEqual([9, 9, 1, 0, 11, 10, 21, 20]);
   });
   it('handles zig-zag strands and a star wired last', () => {
     const z = { ...t, topperFirst: false, strandOrder: 'zigzag' as const };

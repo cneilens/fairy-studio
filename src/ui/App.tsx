@@ -85,7 +85,7 @@ export function App() {
         {tab === 'curtain' && <CurtainStudio />}
         {tab === 'stars' && <StarStudio />}
         {tab === 'scenes' && <Scenes />}
-        {tab === 'library' && <Library openCurtain={() => setTab('curtain')} />}
+        {tab === 'library' && <Library openCurtain={() => setTab('curtain')} openStars={() => setTab('stars')} />}
         {tab === 'settings' && <Settings />}
       </main>
       <footer>Close the Hello Fairy phone app first: each light accepts one connection at a time.</footer>

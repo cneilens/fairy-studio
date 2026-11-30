@@ -9,7 +9,8 @@ import { DEFAULT_TREE, toStrandOrder, treeCount } from '../protocol/tree';
 import { playLive, sendBuilt, stopLive } from '../ble/lights';
 import { encodeFrame, profileFor, profiles, saveDesign, useStore } from '../store/store';
 import { editor, fitFrame, loadFrames } from './editor';
-import { Card, Preview, TreePreview, useAction, useDevice } from './common';
+import { Card, Preview, Slider, TreePreview, useAction, useDevice } from './common';
+import { openInStarEditor } from './StarEditor';
 
 type Filter = 'all' | Theme;
 
@@ -104,7 +105,7 @@ export function CurtainExamples(p: { openCurtain: () => void }) {
   );
 }
 
-export function StarExamples() {
+export function StarExamples(p: { onEdit?: () => void }) {
   const d = useDevice('star');
   useStore(profiles);
   const prof = d ? profileFor(d.name) : undefined;
@@ -112,20 +113,23 @@ export function StarExamples() {
   const [theme, setTheme] = useState<Filter>('christmas');
   const [kind, setKind] = useState('all');
   const [saved, setSaved] = useState('');
+  const [speed, setSpeed] = useState(100);
   const act = useAction();
+  const fpsOf = (fps: number) => Math.max(1, Math.round((fps * speed) / 100));
   const built = useMemo(() => STAR_EXAMPLES.map((e) => ({ ...e, built: e.frames(tree) })), [JSON.stringify(tree)]);
   // Only the strands are programmable; the star on top has its own warm/colour setting.
   const toLight = (frames: Uint8Array[]) => (prof?.tree ? frames.map((f) => toStrandOrder(tree, f)) : frames);
   return (
     <Card title="Example star patterns">
       <ThemeFilter value={theme} onChange={setTheme} kind={kind} setKind={setKind} />
+      <Slider label="Animation speed" value={speed} min={25} max={300} step={25} suffix="%" onInput={setSpeed} />
       {act.view}
       <div class="library examples">
         {built
           .filter((e) => matches(e, theme, kind))
           .map((e) => (
             <div class="design">
-              <TreePreview frames={e.built} tree={tree} fps={e.fps} />
+              <TreePreview frames={e.built} tree={tree} fps={fpsOf(e.fps)} />
               <b>{e.name}</b>
               <small>
                 {THEMES[e.theme]} · {e.animated ? `${e.built.length} frames` : 'still'}
@@ -137,7 +141,7 @@ export function StarExamples() {
                   onClick={() =>
                     act.run('Playing', async () => {
                       await d!.send([{ data: power(true), delayMs: 80 }], { replace: true });
-                      void playLive(d!, toLight(e.built), e.fps, prof?.brightness ?? 80);
+                      void playLive(d!, toLight(e.built), fpsOf(e.fps), prof?.brightness ?? 80);
                     })
                   }
                 >
@@ -170,6 +174,16 @@ export function StarExamples() {
                   }}
                 >
                   {saved === e.id ? 'Saved' : '💾 Save'}
+                </button>
+                <button
+                  class="small"
+                  title="Open in the star pattern editor"
+                  onClick={() => {
+                    openInStarEditor(e.built, fpsOf(e.fps), e.name);
+                    p.onEdit?.();
+                  }}
+                >
+                  ✏️ Edit
                 </button>
                 <button class="small" disabled={!d} onClick={() => d && (stopLive(d), d.cancel())}>
                   ■

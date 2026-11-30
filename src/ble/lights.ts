@@ -15,6 +15,7 @@ import {
   uploadSequence,
 } from '../protocol/commands';
 import { toLedOrder } from '../protocol/layout';
+import { toStrandOrder, treeCount } from '../protocol/tree';
 
 export const devices = new Store<FairyDevice[]>([]);
 /** Bumped whenever any device changes so views re-render. */
@@ -145,7 +146,11 @@ export function playLive(d: FairyDevice, frames: Uint8Array[], fps: number, brig
 export function designFrames(design: Design, d: FairyDevice): Uint8Array[] {
   const prof = profileFor(d.name, d.info?.model);
   const frames = design.frames.map(decodeFrame);
-  if (design.kind === 'pattern') return frames;
+  if (design.kind === 'pattern') {
+    // Star patterns are stored with the star on top; only the strands are sent to the light.
+    const t = prof.tree;
+    return t && design.width === treeCount(t) ? frames.map((f) => toStrandOrder(t, f)) : frames;
+  }
   const l = prof.layout;
   if (design.width !== l.width || design.height !== l.height) {
     throw new Error(`This design is ${design.width}×${design.height} but the light is set up as ${l.width}×${l.height}`);

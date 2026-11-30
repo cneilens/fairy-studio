@@ -75,3 +75,29 @@ export function toStrandOrder(t: TreeLayout, frame: ArrayLike<number>): Uint8Arr
   const pos = treePositions(t);
   return Uint8Array.from(pos.flatMap((p, i) => (p.part === 'strand' ? [frame[i]] : [])));
 }
+
+/** Moves every strand's colours to the next strand (rotating the pattern around the tree). */
+export function rotate(t: TreeLayout, f: Uint8Array, dir: number) {
+  const pos = treePositions(t);
+  const src = f.slice();
+  const index = new Map<string, number>();
+  pos.forEach((p, i) => p.part === 'strand' && index.set(`${p.strand}:${p.depth}`, i));
+  pos.forEach((p, i) => {
+    if (p.part !== 'strand') return;
+    const from = index.get(`${(p.strand - dir + t.strands) % t.strands}:${p.depth}`);
+    if (from !== undefined) f[i] = src[from];
+  });
+}
+
+/** Moves colours down (or up) every strand, wrapping round. */
+export function slide(t: TreeLayout, f: Uint8Array, dir: number) {
+  const pos = treePositions(t);
+  const src = f.slice();
+  const index = new Map<string, number>();
+  pos.forEach((p, i) => p.part === 'strand' && index.set(`${p.strand}:${p.depth}`, i));
+  pos.forEach((p, i) => {
+    if (p.part !== 'strand') return;
+    const from = index.get(`${p.strand}:${(p.depth - dir + t.perStrand) % t.perStrand}`);
+    if (from !== undefined) f[i] = src[from];
+  });
+}

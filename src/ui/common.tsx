@@ -217,45 +217,55 @@ export function roleLabel(d: FairyDevice) {
   return profileFor(d.name, d.info?.model).role === 'curtain' ? 'Curtain' : 'Stars';
 }
 
-/** Draws a star-topper tree: the topper as a ring and the strands fanning down like a cone. */
-export function TreePreview(p: { frames: ArrayLike<number>[]; tree: TreeLayout; fps: number }) {
+export const TREE_W = 360;
+export const TREE_H = 400;
+
+/** Screen positions (in a 360 × 400 box) of every LED: the star outline on top, strands fanning down like a cone. */
+export function treeGeometry(t: TreeLayout): [number, number][] {
+  const W = TREE_W, H = TREE_H;
+  const cx = W / 2, starR = 40, starY = starR + 6, top = starY + starR * 0.85, bottom = H - 16;
+  const outline = starOutline(t.topper);
+  return treePositions(t).map((q) => {
+    if (q.part === 'topper') return [cx + outline[q.i][0] * starR, starY + outline[q.i][1] * starR];
+    const spread = t.strands > 1 ? q.strand / (t.strands - 1) - 0.5 : 0;
+    const d = (q.depth + 0.5) / t.perStrand;
+    const width = starR * 1.2 + (W - 40 - starR * 1.2) * d;
+    return [cx + spread * width, top + d * (bottom - top)];
+  });
+}
+
+/** Draws one frame of a tree onto a canvas sized for TREE_W × TREE_H. */
+export function drawTree(c: HTMLCanvasElement, xy: [number, number][], f: ArrayLike<number>, ghost?: ArrayLike<number>, big = false) {
+  const dpr = window.devicePixelRatio || 1;
+  if (c.width !== TREE_W * dpr) {
+    c.width = TREE_W * dpr;
+    c.height = TREE_H * dpr;
+  }
+  const ctx = c.getContext('2d')!;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#07070c';
+  ctx.fillRect(0, 0, TREE_W, TREE_H);
+  xy.forEach(([x, y], k) => {
+    const b = f[k];
+    const lit = b !== undefined && b !== OFF;
+    const g = ghost?.[k];
+    ctx.fillStyle = lit ? byteToCss(b) : g !== undefined && g !== OFF ? byteToCss(g).replace('rgb', 'rgba').replace(')', ',0.3)') : '#1d1d28';
+    ctx.shadowColor = lit ? byteToCss(b) : 'transparent';
+    ctx.shadowBlur = lit ? 6 : 0;
+    ctx.beginPath();
+    ctx.arc(x, y, lit ? (big ? 3.6 : 3) : big ? 2.6 : 2, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.shadowBlur = 0;
+}
+
+/** Animated preview of a star-topper tree. */
+export function TreePreview(p: { frames: ArrayLike<number>[]; tree: TreeLayout; fps: number; class?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const c = ref.current!;
-    const t = p.tree;
-    const pos = treePositions(t);
-    const W = 360, H = 400;
-    const dpr = window.devicePixelRatio || 1;
-    c.width = W * dpr;
-    c.height = H * dpr;
-    const ctx = c.getContext('2d')!;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const cx = W / 2, starR = 40, starY = starR + 6, top = starY + starR * 0.85, bottom = H - 16;
-    const outline = starOutline(t.topper);
-    const xy = pos.map((q) => {
-      if (q.part === 'topper') return [cx + outline[q.i][0] * starR, starY + outline[q.i][1] * starR];
-      const spread = t.strands > 1 ? q.strand / (t.strands - 1) - 0.5 : 0;
-      const d = (q.depth + 0.5) / t.perStrand;
-      const width = starR * 1.2 + (W - 40 - starR * 1.2) * d;
-      return [cx + spread * width, top + d * (bottom - top)];
-    });
+    const xy = treeGeometry(p.tree);
     let i = 0;
-    const draw = () => {
-      const f = p.frames[i % Math.max(1, p.frames.length)] ?? [];
-      ctx.fillStyle = '#07070c';
-      ctx.fillRect(0, 0, W, H);
-      xy.forEach(([x, y], k) => {
-        const b = f[k];
-        const lit = b !== undefined && b !== OFF;
-        ctx.fillStyle = lit ? byteToCss(b) : '#1d1d28';
-        ctx.shadowColor = lit ? byteToCss(b) : 'transparent';
-        ctx.shadowBlur = lit ? 6 : 0;
-        ctx.beginPath();
-        ctx.arc(x, y, lit ? 3 : 2, 0, Math.PI * 2);
-        ctx.fill();
-      });
-      ctx.shadowBlur = 0;
-    };
+    const draw = () => drawTree(ref.current!, xy, p.frames[i % Math.max(1, p.frames.length)] ?? []);
     draw();
     if (p.frames.length < 2) return;
     const timer = setInterval(() => {
@@ -264,5 +274,5 @@ export function TreePreview(p: { frames: ArrayLike<number>[]; tree: TreeLayout; 
     }, 1000 / Math.max(1, p.fps));
     return () => clearInterval(timer);
   }, [p.frames, p.tree, p.fps]);
-  return <canvas ref={ref} class="preview tree" />;
+  return <canvas ref={ref} class={`preview tree ${p.class ?? ''}`} />;
 }

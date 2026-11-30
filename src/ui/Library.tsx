@@ -2,6 +2,7 @@ import { Design, decodeFrame, deleteDesign, exportAll, importAll, library, useSt
 import { editor } from './editor';
 import { Card, Preview } from './common';
 import { CurtainExamples, StarExamples } from './Examples';
+import { openInStarEditor } from './StarEditor';
 import { OFF } from '../protocol/colour';
 
 function thumbFrames(d: Design) {
@@ -19,7 +20,7 @@ function thumbFrames(d: Design) {
   };
 }
 
-export function Library(p: { openCurtain: () => void }) {
+export function Library(p: { openCurtain: () => void; openStars: () => void }) {
   const { designs } = useStore(library);
 
   const download = () => {
@@ -64,6 +65,17 @@ export function Library(p: { openCurtain: () => void }) {
                   {d.kind} · {d.kind === 'pattern' ? `${d.width} lights` : `${d.width}×${d.height}`} · {d.frames.length} frame{d.frames.length > 1 ? 's' : ''}
                 </small>
                 <div class="row">
+                  {d.kind === 'pattern' && (
+                    <button
+                      class="small"
+                      onClick={() => {
+                        openInStarEditor(d.frames.map(decodeFrame), d.fps, d.name, d.id);
+                        p.openStars();
+                      }}
+                    >
+                      Edit
+                    </button>
+                  )}
                   {d.kind !== 'pattern' && (
                     <button
                       class="small"
@@ -86,7 +98,7 @@ export function Library(p: { openCurtain: () => void }) {
         </div>
       </Card>
       <CurtainExamples openCurtain={p.openCurtain} />
-      <StarExamples />
+      <StarExamples onEdit={p.openStars} />
     </div>
   );
 }

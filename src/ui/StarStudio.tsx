@@ -6,6 +6,7 @@ import { DEFAULT_TREE, toStrandOrder, treeCount } from '../protocol/tree';
 import { playLive, runAction, sendBuilt, stopLive } from '../ble/lights';
 import { STAR_EFFECT_NAMES, encodeFrame, profileFor, profiles, saveDesign, updateProfile, useStore } from '../store/store';
 import { StarExamples } from './Examples';
+import { StarEditor, openInStarEditor } from './StarEditor';
 import { Card, ColourList, ColourPicker, NotConnected, Preview, Select, Slider, Toggle, TreePreview, useAction, useDevice } from './common';
 
 /** One-tap holiday colours: [label, hue byte]. */
@@ -337,6 +338,9 @@ function CustomPattern() {
             >
               💾 Save
             </button>
+            <button title="Open these frames in the star pattern editor" onClick={() => openInStarEditor(frames, fps, name)}>
+              ✏️ Edit frames
+            </button>
             {saved && <span class="status">{saved}</span>}
           </div>
         </div>
@@ -351,6 +355,7 @@ export function StarStudio() {
       <SolidColour />
       <Topper />
       <StarExamples />
+      <StarEditor />
       <CustomPattern />
       <BuiltIn />
     </div>

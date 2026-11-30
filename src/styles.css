@@ -126,3 +126,5 @@ code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; font-siz
 button.quick { display: inline-flex; align-items: center; gap: 6px; }
 button.quick i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
 button.quick.on { border-color: var(--accent); }
+canvas.preview.tree.editor { max-width: 520px; cursor: crosshair; touch-action: none; }
+.timeline canvas.preview.tree.mini { width: 60px; max-width: 60px; }
