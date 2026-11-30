@@ -2,7 +2,7 @@ import { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { OFF, PALETTE, WHITE, byteToCss, MAX_HUE_BYTE } from '../protocol/colour';
 import { FairyDevice } from '../ble/device';
-import { deviceFor, deviceTick, devices, liveFps, liveRate, packetTiming } from '../ble/lights';
+import { deviceFor, deviceTick, devices } from '../ble/lights';
 import { Role, useStore, profileFor } from '../store/store';
 import { TreeLayout, starOutline, treePositions } from '../protocol/tree';
 
@@ -280,28 +280,4 @@ export function TreePreview(p: { frames: ArrayLike<number>[]; tree: TreeLayout; 
     return () => clearInterval(timer);
   }, [p.frames, p.tree, p.fps]);
   return <canvas ref={ref} class={`preview tree ${p.class ?? ''}`} />;
-}
-
-/**
- * The speed a star animation really runs at when played from the browser. Only the strands are sent
- * (the star on top isn't addressable), and Bluetooth limits how many lights can change per second.
- */
-export function useLightFps(frames: ArrayLike<number>[], fps: number, tree: TreeLayout, deviceName?: string) {
-  useStore(packetTiming);
-  const pos = treePositions(tree);
-  const skip = (i: number) => pos[i]?.part === 'topper';
-  return liveFps(frames, fps, deviceName, skip);
-}
-
-/** Explains when Bluetooth slows an animation down, and shows the speed the light is managing while it plays. */
-export function LightSpeed(p: { wanted: number; real: number; deviceName?: string }) {
-  const rates = useStore(liveRate);
-  const now = p.deviceName ? rates[p.deviceName] : undefined;
-  const slowed = p.real < p.wanted - 0.05;
-  return (
-    <small class="hint">
-      {slowed ? `On the light: ${p.real.toFixed(1)} frames/s (Bluetooth can't send it faster; ${p.wanted} asked for)` : `On the light: ${p.wanted} frames/s`}
-      {now && ` · playing now at ${now.actual} frames/s`}
-    </small>
-  );
 }

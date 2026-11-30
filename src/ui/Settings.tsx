@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { FairyDevice } from '../ble/device';
-import { devices, deviceTick, removeDevice, sendBuilt, stopLive } from '../ble/lights';
-import { Direction, enterLive, livePixels, power, uploadSequence } from '../protocol/commands';
+import { devices, deviceTick, removeDevice, stopLive } from '../ble/lights';
+import { enterLive, livePixels, power } from '../protocol/commands';
 import { frame, fromHex } from '../protocol/frame';
 import { GRID_PRESETS, ledIndex } from '../protocol/layout';
 import { DEFAULT_TREE, TreeLayout, strandIndex, topperIndex, treeCount } from '../protocol/tree';
@@ -33,20 +33,6 @@ function DeviceSettings({ d }: { d: FairyDevice }) {
         ...Array.from({ length: t.strands }, (_, s) => ({ index: strandIndex(t, s, 0), colour: WHITE })),
       ];
       await d.send([{ data: power(true), delayMs: 80 }, ...enterLive(), ...livePixels(ups, 20).map((data) => ({ data, delayMs: 20 }))], { replace: true });
-    });
-  const [testSpeed, setTestSpeed] = useState(50);
-  /** Stores a two-frame red/green animation on the strands, so the owner can count how fast the light plays it. */
-  const storedSpeedTest = () =>
-    act.run('Uploading test animation', (progress) => {
-      const t = prof.tree!;
-      const n = t.strands * t.perStrand;
-      const frames = [new Uint8Array(n).fill(0), new Uint8Array(n).fill(60)];
-      stopLive(d);
-      return sendBuilt(
-        d,
-        (max) => [{ data: power(true), delayMs: 80 }, ...uploadSequence(frames, { speed: testSpeed, direction: Direction.Static, brightness: 100, maxPacket: max })],
-        { replace: true, onProgress: progress },
-      );
     });
   const countTest = () =>
     act.run('Marking every 10th light', async () => {
@@ -202,13 +188,6 @@ function DeviceSettings({ d }: { d: FairyDevice }) {
                 <p class="hint">
                   Expect a red star, a green first strand, a blue second strand, and a white light at the top of every strand. If the star stays dark or the white lights are
                   at the bottom, change the two settings above.
-                </p>
-                <Slider label="Stored animation test: speed value" value={testSpeed} min={1} max={100} onInput={setTestSpeed} />
-                <button disabled={d.status !== 'connected'} onClick={storedSpeedTest}>
-                  Store a red/green flashing test
-                </button>
-                <p class="hint">
-                  Stores a two-frame animation on the light so it flashes the strands red, green, red… by itself. Count the colour changes in 10 seconds, then try another speed value.
                 </p>
               </>
             ) : (

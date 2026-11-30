@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { OFF } from '../protocol/colour';
-import { Direction, power, uploadSequence } from '../protocol/commands';
+import { storedFps, storedSpeedFor, uploadSeconds } from '../protocol/commands';
 import { DEFAULT_TREE, rotate, slide, toStrandOrder, treeCount, treePositions } from '../protocol/tree';
-import { playLive, sendBuilt, stopLive } from '../ble/lights';
+import { setStoredSpeed, storeOnLight, storedNow } from '../ble/lights';
 import { Store, decodeFrame, encodeFrame, profileFor, profiles, saveDesign, useStore } from '../store/store';
-import { Card, ColourPicker, LightSpeed, Slider, Toggle, TreePreview, TREE_H, TREE_W, drawTree, treeGeometry, useAction, useDevice, useLightFps } from './common';
+import { Card, ColourPicker, Slider, Toggle, TreePreview, TREE_H, TREE_W, drawTree, treeGeometry, useAction, useDevice } from './common';
 
 export interface StarEditorState {
   frames: Uint8Array[];
@@ -110,7 +110,14 @@ export function StarEditor() {
   }, [count]);
 
   const frame = s.frames[s.current] ?? blank(count);
-  const realFps = useLightFps(s.frames, s.fps, tree, d?.name);
+  // The light plays stored animations at exact speeds in fixed steps; preview at the speed it will use.
+  const lightFps = storedFps(storedSpeedFor(s.fps));
+  const onLight = useStore(storedNow)[d?.name ?? '']?.id === 'editor';
+  const strandCount = prof?.tree ? tree.strands * tree.perStrand : count;
+  const changeSpeed = (v: number) => {
+    starEditor.set((x) => ({ ...x, fps: v }));
+    if (d && onLight) void setStoredSpeed(d, storedFps(storedSpeedFor(v)), brightness);
+  };
   useEffect(() => {
     if (!playing && ref.current) drawTree(ref.current, xy, frame, onion ? s.frames[s.current - 1] : undefined, true);
   }, [frame, onion, s.current, playing, JSON.stringify(tree)]);
@@ -238,7 +245,7 @@ export function StarEditor() {
             <button class="tool" title="Clear frame" onClick={() => frameOp((f) => f.fill(OFF))}>⌫</button>
           </div>
           {playing ? (
-            <TreePreview frames={s.frames} tree={tree} fps={realFps} class="editor" />
+            <TreePreview frames={s.frames} tree={tree} fps={lightFps} class="editor" />
           ) : (
             <canvas ref={ref} class="preview tree editor" onPointerDown={down} onPointerMove={move} onPointerUp={() => (drag.current = null)} onContextMenu={(e) => e.preventDefault()} />
           )}
@@ -276,42 +283,25 @@ export function StarEditor() {
         </div>
         <div class="side">
           <ColourPicker value={colour} onChange={setColour} />
-          <Slider label="Speed (frames per second)" value={s.fps} min={1} max={30} onInput={(v) => starEditor.set((x) => ({ ...x, fps: v }))} />
-          {s.frames.length > 1 && <LightSpeed wanted={s.fps} real={realFps} deviceName={d?.name} />}
+          <Slider label="Speed (frames per second)" value={s.fps} min={1} max={25} onInput={changeSpeed} />
+          {s.frames.length > 1 && (
+            <small class="hint">
+              The light plays {lightFps.toFixed(1)} frames/s. Sending takes about {Math.ceil(uploadSeconds(s.frames.length, strandCount))} s
+              {onLight ? '; the speed changes on the light straight away.' : '.'}
+            </small>
+          )}
           <Slider label="Brightness" value={brightness} min={5} max={100} suffix="%" onInput={setBrightness} />
           <div class="row wrap">
             <button
               class="primary"
               disabled={!d || act.busy}
-              onClick={() =>
-                act.run('Playing', async () => {
-                  await d!.send([{ data: power(true), delayMs: 80 }], { replace: true });
-                  void playLive(d!, toLight(), s.fps, brightness);
-                })
-              }
+              title="Sends the pattern to the light, which then plays it by itself"
+              onClick={() => act.run('Sending to the light', (progress) => storeOnLight(d!, 'editor', toLight(), lightFps, brightness, progress))}
             >
               ▶ Play on light
             </button>
-            <button
-              disabled={!d || act.busy}
-              title="Store on the light"
-              onClick={() =>
-                act.run('Uploading', (progress) =>
-                  sendBuilt(
-                    d!,
-                    (max) => [
-                      { data: power(true), delayMs: 80 },
-                      ...uploadSequence(toLight(), { speed: Math.min(100, s.fps * 4), direction: Direction.Static, brightness, maxPacket: max }),
-                    ],
-                    { replace: true, onProgress: progress },
-                  ),
-                )
-              }
-            >
-              ⬆ Upload
-            </button>
-            <button disabled={!d} onClick={() => d && (stopLive(d), d.cancel())}>
-              ■ Stop
+            <button disabled={!d || !act.busy} onClick={() => d?.cancel()}>
+              ■ Cancel sending
             </button>
           </div>
           {act.view}

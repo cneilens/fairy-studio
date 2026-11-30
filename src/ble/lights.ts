@@ -1,6 +1,7 @@
 import { Cancelled, FairyDevice } from './device';
 import { Store, Role, LightAction, profileFor, profiles, updateProfile, library, decodeFrame, Design, guessRole } from '../store/store';
 import {
+  Direction,
   LARGE_PACKET,
   SMALL_PACKET,
   Step,
@@ -8,6 +9,8 @@ import {
   enterLive,
   livePixels,
   power,
+  runStored,
+  storedSpeedFor,
   scene,
   sceneSpeed,
   solidHsv,
@@ -96,8 +99,6 @@ export async function sendBuilt(
 export const packetTiming = new Store<Record<string, number>>({}, 'fairy.packetMs');
 /** Assumed until a light has been timed: Chrome's Bluetooth queue manages roughly one 20-byte write per 15 ms. */
 export const DEFAULT_PACKET_MS = 15;
-/** Frames per second each light is actually managing while playing live, for the UI. */
-export const liveRate = new Store<Record<string, { wanted: number; actual: number }>>({});
 
 const msPerPacket = (name?: string) => (name && packetTiming.get()[name]) || DEFAULT_PACKET_MS;
 const LEDS_PER_LIVE_PACKET = Math.floor((SMALL_PACKET - 4) / 3);
@@ -134,7 +135,6 @@ class LivePlayer {
     const worst = Math.max(...counts);
     let prev: Uint8Array | undefined;
     let i = 0;
-    let loopStart = performance.now(), shown = 0;
     while (this.running && d.status === 'connected') {
       const started = performance.now();
       const next = frames[i];
@@ -153,14 +153,9 @@ class LivePlayer {
       }
       prev = next;
       i++;
-      shown++;
       if (i >= frames.length) {
         if (!loop || frames.length === 1) break;
         i = 0;
-        const actual = (shown * 1000) / (performance.now() - loopStart);
-        liveRate.set((r) => ({ ...r, [d.name]: { wanted: fps, actual: Math.round(actual * 10) / 10 } }));
-        loopStart = performance.now();
-        shown = 0;
       }
       // Hold every frame for the same time: the wanted speed, or the busiest frame's send time if that's longer.
       const period = Math.max(1000 / fps, worst * msPerPacket(d.name));
@@ -168,10 +163,6 @@ class LivePlayer {
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     }
     this.running = false;
-    liveRate.set((r) => {
-      const { [d.name]: _, ...rest } = r;
-      return rest;
-    });
   }
   stop() {
     this.running = false;
@@ -191,6 +182,35 @@ export function playLive(d: FairyDevice, frames: Uint8Array[], fps: number, brig
   const p = new LivePlayer(d);
   players.set(d, p);
   return p.play(frames, fps, brightness, loop);
+}
+
+/** What each light is playing from its own memory, so speed sliders can retune it without another upload. */
+export const storedNow = new Store<Record<string, { id: string; fps: number }>>({});
+
+/**
+ * Stores frames on the light, which then plays them by itself at an exact, steady speed.
+ * Used for the star light, which can't keep up with frames streamed from the browser.
+ */
+export async function storeOnLight(d: FairyDevice, id: string, frames: Uint8Array[], fps: number, brightness: number, onProgress?: (done: number, total: number) => void) {
+  stopLive(d);
+  const still = frames.length === 1;
+  await sendBuilt(
+    d,
+    (max) => [
+      { data: power(true), delayMs: 80 },
+      ...uploadSequence(frames, { speed: still ? 50 : storedSpeedFor(fps), direction: Direction.Static, brightness, maxPacket: max }),
+    ],
+    { replace: true, onProgress },
+  );
+  storedNow.set((s) => ({ ...s, [d.name]: { id, fps } }));
+}
+
+/** Changes the speed of the animation already stored on the light. */
+export function setStoredSpeed(d: FairyDevice, fps: number, brightness: number) {
+  const cur = storedNow.get()[d.name];
+  if (!cur) return;
+  storedNow.set((s) => ({ ...s, [d.name]: { ...cur, fps } }));
+  return d.send(runStored(storedSpeedFor(fps), brightness), { replace: true }).catch(() => undefined);
 }
 
 /** Converts a design's stored frames into LED order for the given device. */
@@ -242,6 +262,8 @@ export async function runAction(d: FairyDevice, a: LightAction) {
       const design = library.get().designs.find((x) => x.id === a.designId);
       if (!design) throw new Error('That design has been deleted');
       const frames = designFrames(design, d);
+      // Star patterns always play from the light's memory: it keeps exact time, unlike streaming.
+      if (design.kind === 'pattern') return storeOnLight(d, `design:${design.id}`, frames, design.fps, a.brightness);
       if (a.play === 'live') {
         await d.send([{ data: power(true), delayMs: 80 }], { replace: true });
         void playLive(d, frames, design.fps, a.brightness);

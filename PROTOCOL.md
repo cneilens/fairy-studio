@@ -104,6 +104,10 @@ With 20-byte writes, each `da` packet holds 5 LEDs. A 400-LED frame is 80 packet
 AA D1 LEN  {LED(2) COLOUR}…  SUM     (up to 5 LEDs per 20-byte write)
 ```
 
+**Stored animation speed (star light, measured).** After a `d0`/`da` animation upload, the light plays the frames by itself, showing each one for about 38.5 ms × (101 − SPEED), where SPEED is the `d0` speed byte (1-100). Counted on the 8D1A by its owner: 50 ≈ 0.45 changes/s, 75 ≈ 1/s, 85 ≈ 1.6/s, 100 too fast to count. Sending `d0 01 BRIGHT SPEED 02` (run animation) changes the speed of the stored animation straight away, with no new upload. The light also accepted these commands with wrong checksums.
+
+Streaming with `d1` (below) works on the star light but runs slower than asked: Chrome can send about 5 lights per 20-byte packet faster than the light shows them. So Fairy Studio stores star animations on the light instead.
+
 Fairy Studio uses this for live painting and for playing animations from the browser. It sends only the LEDs that changed between frames, so there's no frame limit and the speed can be set freely. **Verified** on the curtain: no disconnect, and status showed DIY mode.
 
 ### Text using the light's font

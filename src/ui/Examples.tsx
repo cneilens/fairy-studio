@@ -3,14 +3,13 @@ import { CURTAIN_EXAMPLES, THEMES, Theme } from '../examples';
 import { ART_W, ART_H } from '../examples/curtain';
 import { STAR_EXAMPLES } from '../examples';
 import { asTree } from '../examples/star';
-import { Direction, power, uploadSequence } from '../protocol/commands';
+import { Direction, power, storedFps, storedSpeedFor, uploadSeconds, uploadSequence } from '../protocol/commands';
 import { toLedOrder } from '../protocol/layout';
 import { DEFAULT_TREE, toStrandOrder, treeCount } from '../protocol/tree';
-import { playLive, sendBuilt, stopLive } from '../ble/lights';
+import { playLive, sendBuilt, setStoredSpeed, storeOnLight, storedNow } from '../ble/lights';
 import { encodeFrame, profileFor, profiles, saveDesign, useStore } from '../store/store';
 import { editor, fitFrame, loadFrames } from './editor';
-import { Card, LightSpeed, Preview, Slider, TreePreview, useAction, useDevice, useLightFps } from './common';
-import { TreeLayout } from '../protocol/tree';
+import { Card, Preview, Slider, TreePreview, useAction, useDevice } from './common';
 import { openInStarEditor } from './StarEditor';
 
 type Filter = 'all' | Theme;
@@ -109,6 +108,7 @@ export function CurtainExamples(p: { openCurtain: () => void }) {
 export function StarExamples(p: { onEdit?: () => void }) {
   const d = useDevice('star');
   useStore(profiles);
+  const playing = useStore(storedNow);
   const prof = d ? profileFor(d.name) : undefined;
   const tree = d ? asTree(prof?.tree, prof?.ledCount ?? 100) : DEFAULT_TREE;
   const [theme, setTheme] = useState<Filter>('christmas');
@@ -116,60 +116,48 @@ export function StarExamples(p: { onEdit?: () => void }) {
   const [saved, setSaved] = useState('');
   const [speed, setSpeed] = useState(100);
   const act = useAction();
-  const fpsOf = (fps: number) => Math.max(1, Math.round((fps * speed) / 100));
+  const brightness = prof?.brightness ?? 80;
+  // The light plays stored animations at exact speeds in fixed steps, so the preview shows the speed it will really use.
+  const fpsOf = (fps: number) => storedFps(storedSpeedFor((fps * speed) / 100));
   const built = useMemo(() => STAR_EXAMPLES.map((e) => ({ ...e, built: e.frames(tree) })), [JSON.stringify(tree)]);
   // Only the strands are programmable; the star on top has its own warm/colour setting.
   const toLight = (frames: Uint8Array[]) => (prof?.tree ? frames.map((f) => toStrandOrder(tree, f)) : frames);
+  const strandCount = prof?.tree ? tree.strands * tree.perStrand : treeCount(tree);
+  const onLight = d ? playing[d.name]?.id : undefined;
+  const changeSpeed = (v: number) => {
+    setSpeed(v);
+    const ex = built.find((e) => `example:${e.id}` === onLight);
+    if (d && ex?.animated) void setStoredSpeed(d, storedFps(storedSpeedFor((ex.fps * v) / 100)), brightness);
+  };
   return (
     <Card title="Example star patterns">
       <ThemeFilter value={theme} onChange={setTheme} kind={kind} setKind={setKind} />
-      <Slider label="Animation speed" value={speed} min={25} max={300} step={25} suffix="%" onInput={setSpeed} />
+      <Slider label="Animation speed" value={speed} min={25} max={300} step={25} suffix="%" onInput={changeSpeed} />
       {act.view}
       <div class="library examples">
         {built
           .filter((e) => matches(e, theme, kind))
           .map((e) => (
-            <div class="design">
-              <StarCardPreview frames={e.built} tree={tree} fps={fpsOf(e.fps)} deviceName={d?.name} animated={e.animated} />
+            <div class={`design ${onLight === `example:${e.id}` ? 'playing' : ''}`}>
+              <TreePreview frames={e.built} tree={tree} fps={fpsOf(e.fps)} />
               <b>{e.name}</b>
               <small>
-                {THEMES[e.theme]} · {e.animated ? `${e.built.length} frames` : 'still'}
+                {THEMES[e.theme]} · {e.animated ? `${e.built.length} frames · ${fpsOf(e.fps).toFixed(1)}/s` : 'still'}
+                {onLight === `example:${e.id}` && ' · on the light'}
               </small>
               <div class="row wrap">
                 <button
                   class="small"
                   disabled={!d || act.busy}
-                  onClick={() =>
-                    act.run('Playing', async () => {
-                      await d!.send([{ data: power(true), delayMs: 80 }], { replace: true });
-                      void playLive(d!, toLight(e.built), fpsOf(e.fps), prof?.brightness ?? 80);
-                    })
-                  }
+                  title={`Sends it to the light, which then plays it by itself (about ${Math.ceil(uploadSeconds(e.built.length, strandCount))} s to send)`}
+                  onClick={() => act.run(`Sending “${e.name}” to the light`, (progress) => storeOnLight(d!, `example:${e.id}`, toLight(e.built), fpsOf(e.fps), brightness, progress))}
                 >
                   ▶ Play
                 </button>
-                {!e.animated && (
-                  <button
-                    class="small"
-                    disabled={!d || act.busy}
-                    title="Store on the light"
-                    onClick={() =>
-                      act.run('Uploading', (progress) =>
-                        sendBuilt(
-                          d!,
-                          (max) => [{ data: power(true), delayMs: 80 }, ...uploadSequence(toLight(e.built), { speed: 50, direction: Direction.Static, brightness: 100, maxPacket: max })],
-                          { replace: true, onProgress: progress },
-                        ),
-                      )
-                    }
-                  >
-                    ⬆ Upload
-                  </button>
-                )}
                 <button
                   class="small"
                   onClick={() => {
-                    saveDesign({ name: e.name, kind: 'pattern', width: treeCount(tree), height: 1, fps: e.fps, frames: e.built.map(encodeFrame) });
+                    saveDesign({ name: e.name, kind: 'pattern', width: treeCount(tree), height: 1, fps: fpsOf(e.fps), frames: e.built.map(encodeFrame) });
                     setSaved(e.id);
                     setTimeout(() => setSaved(''), 1500);
                   }}
@@ -186,25 +174,14 @@ export function StarExamples(p: { onEdit?: () => void }) {
                 >
                   ✏️ Edit
                 </button>
-                <button class="small" disabled={!d} onClick={() => d && (stopLive(d), d.cancel())}>
-                  ■
-                </button>
               </div>
             </div>
           ))}
       </div>
-      <p class="hint">Patterns play on the strands, following the wiring set in Settings. The star on top has its own setting (warm white or colour) above.</p>
+      <p class="hint">
+        ▶ Play sends the pattern to the light, which then plays it by itself at a steady speed, even with this page closed. Sending takes about 2 seconds per frame; after
+        that, the speed slider changes it instantly. Only the strands are sent: the star on top has its own setting (warm white or colour) above.
+      </p>
     </Card>
-  );
-}
-
-/** Shows a star example at the speed the light will really manage. */
-function StarCardPreview(p: { frames: Uint8Array[]; tree: TreeLayout; fps: number; deviceName?: string; animated: boolean }) {
-  const real = useLightFps(p.frames, p.fps, p.tree, p.deviceName);
-  return (
-    <>
-      <TreePreview frames={p.frames} tree={p.tree} fps={real} />
-      {p.animated && <LightSpeed wanted={p.fps} real={real} />}
-    </>
   );
 }

@@ -11,6 +11,9 @@ import {
   sceneSpeed,
   parseTopper,
   topperMode,
+  runStored,
+  storedFps,
+  storedSpeedFor,
   pixelPackets,
   power,
   scene,
@@ -49,6 +52,16 @@ describe('frames', () => {
 });
 
 describe('star on top', () => {
+  it('maps animation speed to the stored-animation speed value measured on the star light', () => {
+    // Counted on the light: speed 50 ≈ 0.45 changes/s, 75 ≈ 1/s, 85 ≈ 1.6/s.
+    expect(storedFps(50)).toBeCloseTo(0.5, 1);
+    expect(storedFps(75)).toBeCloseTo(1, 1);
+    expect(storedFps(85)).toBeCloseTo(1.6, 1);
+    expect(storedSpeedFor(1)).toBe(75);
+    expect(storedSpeedFor(1000)).toBe(100);
+    expect(storedSpeedFor(0.01)).toBe(1);
+    expect(toHex(runStored(50, 100)[0].data)).toBe('AAD0040164320217');
+  });
   it('sets and reads the topper mode', () => {
     expect(toHex(topperMode('off'))).toBe(toHex(frame(0xa5, [2])));
     expect(toHex(topperMode('warm'))).toBe(toHex(frame(0xa5, [0])));

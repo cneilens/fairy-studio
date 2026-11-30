@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { OFF, WHITE, byteToCss } from '../protocol/colour';
-import { Direction, TopperMode, power, sceneSpeed, topperMode, uploadSequence } from '../protocol/commands';
+import { TopperMode, power, sceneSpeed, storedFps, storedSpeedFor, topperMode } from '../protocol/commands';
 import { DEFAULT_PATTERN, PATTERN_KINDS, PatternKind, PatternSpec, TREE_KINDS, generatePattern } from '../image/patterns';
 import { DEFAULT_TREE, toStrandOrder, treeCount } from '../protocol/tree';
-import { playLive, runAction, sendBuilt, stopLive } from '../ble/lights';
+import { runAction, sendBuilt, setStoredSpeed, storeOnLight, storedNow } from '../ble/lights';
 import { STAR_EFFECT_NAMES, encodeFrame, profileFor, profiles, saveDesign, updateProfile, useStore } from '../store/store';
 import { StarExamples } from './Examples';
 import { StarEditor, openInStarEditor } from './StarEditor';
@@ -254,6 +254,12 @@ function CustomPattern() {
   const frames = useMemo(() => generatePattern(spec, count, tree), [spec, count, tree]);
   // Only the strands are programmable; the star on top has its own warm/colour setting.
   const toLight = (fs: Uint8Array[]) => (tree && d ? fs.map((f) => toStrandOrder(tree, f)) : fs);
+  const lightFps = storedFps(storedSpeedFor(fps));
+  const onLight = useStore(storedNow)[d?.name ?? '']?.id === 'designer';
+  const changeSpeed = (v: number) => {
+    setFps(v);
+    if (d && onLight) void setStoredSpeed(d, storedFps(storedSpeedFor(v)), brightness);
+  };
   const set = <K extends keyof PatternSpec>(k: K) => (v: PatternSpec[K]) => setSpec((s) => ({ ...s, [k]: v }));
   const usesSize = ['chase', 'stripes', 'rainbow', 'alternate', 'comet', 'fill', 'cascade', 'rise', 'starburst'].includes(spec.kind);
   const isTree = TREE_KINDS.includes(spec.kind);
@@ -281,10 +287,11 @@ function CustomPattern() {
             )}
             <Toggle label="Reverse direction" checked={spec.reverse} onChange={set('reverse')} />
           </div>
-          <Slider label="Speed (frames per second)" value={fps} min={1} max={30} onInput={setFps} />
+          <Slider label="Speed (frames per second)" value={fps} min={1} max={25} onInput={changeSpeed} />
+          {frames.length > 1 && <small class="hint">The light plays {lightFps.toFixed(1)} frames/s.</small>}
         </div>
         <div class="side">
-          {tree ? <TreePreview frames={frames} tree={tree} fps={fps} /> : <StripPreview frames={frames} fps={fps} />}
+          {tree ? <TreePreview frames={frames} tree={tree} fps={lightFps} /> : <StripPreview frames={frames} fps={lightFps} />}
           <p class="hint">
             {tree ? `Star of ${tree.topper} + ${tree.strands} strands × ${tree.perStrand}` : `${count} lights`}, {frames.length} frames per loop. Change the shape in
             Settings.{isTree && ' The first colour shows the star in the preview; on the light the star uses its own warm white or colour setting.'}
@@ -295,35 +302,13 @@ function CustomPattern() {
             <button
               class="primary"
               disabled={!d || act.busy}
-              onClick={() =>
-                act.run('Playing', async () => {
-                  await d!.send([{ data: power(true), delayMs: 80 }], { replace: true });
-                  void playLive(d!, toLight(frames), fps, brightness);
-                })
-              }
+              title="Sends the pattern to the light, which then plays it by itself"
+              onClick={() => act.run('Sending to the light', (progress) => storeOnLight(d!, 'designer', toLight(frames), lightFps, brightness, progress))}
             >
-              ▶ Play live
+              ▶ Play on light
             </button>
-            <button
-              disabled={!d || act.busy}
-              title="Store the pattern on the controller (if it supports custom frames)"
-              onClick={() =>
-                act.run('Uploading', (progress) =>
-                  sendBuilt(
-                    d!,
-                    (max) => [
-                      { data: power(true), delayMs: 80 },
-                      ...uploadSequence(toLight(frames), { speed: Math.min(100, fps * 4), direction: Direction.Static, brightness, maxPacket: max }),
-                    ],
-                    { replace: true, onProgress: progress },
-                  ),
-                )
-              }
-            >
-              ⬆ Upload
-            </button>
-            <button disabled={!d} onClick={() => d && (stopLive(d), d.cancel())}>
-              ■ Stop
+            <button disabled={!d || !act.busy} onClick={() => d?.cancel()}>
+              ■ Cancel sending
             </button>
           </div>
           {act.view}

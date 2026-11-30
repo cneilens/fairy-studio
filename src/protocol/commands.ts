@@ -171,6 +171,18 @@ export function uploadSequence(frames: ArrayLike<number>[], o: UploadOptions): S
   return out;
 }
 
+/**
+ * Stored animations show each frame for about 38.5 ms × (101 − speed). Measured on the 8D1A star light by
+ * counting colour changes: speed 50 ≈ 0.45/s, 75 ≈ 1/s, 85 ≈ 1.6/s, 100 too fast to count.
+ */
+export const STORED_FRAME_MS = 38.5;
+export const storedSpeedFor = (fps: number) => Math.min(100, Math.max(1, Math.round(101 - 1000 / (STORED_FRAME_MS * fps))));
+export const storedFps = (speed: number) => 1000 / (STORED_FRAME_MS * (101 - speed));
+/** Restarts the stored animation at a new speed, without uploading it again. */
+export const runStored = (speed: number, brightness: number): Step[] => [step(picParam(Direction.Up, brightness, speed, PicKind.RunAnimation), 50)];
+/** Rough upload time, from the per-packet and per-frame delays in uploadSequence with 20-byte packets. */
+export const uploadSeconds = (frames: number, leds: number) => (frames * (Math.ceil(leds / ledsPerPacket(SMALL_PACKET, true)) * 25 + 200) + 700) / 1000;
+
 /** Puts the controller into live drawing mode (blank canvas, pixels show as soon as they arrive). */
 export function enterLive(brightness = 100): Step[] {
   return [
