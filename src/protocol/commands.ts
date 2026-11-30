@@ -145,6 +145,8 @@ export interface UploadOptions {
   direction: Direction;
   brightness: number;
   maxPacket?: number;
+  /** Experiment: 'vendor' numbers pixel frames 1..n; 'zero' numbers them 0..n-1; 'fill0' also draws the last frame into frame 0. */
+  variant?: 'vendor' | 'zero' | 'fill0';
 }
 
 /**
@@ -160,9 +162,11 @@ export function uploadSequence(frames: ArrayLike<number>[], o: UploadOptions): S
   out.push(step(picParam(0, brightness, speed, still ? PicKind.NewStatic : PicKind.NewAnimation), 100));
   if (!still) out.push(step(frameState(1, FrameState.New), 100));
   out.push(step(picParam(0, brightness, speed, PicKind.Edit), 100));
+  const v = o.variant ?? 'vendor';
+  if (!still && v === 'fill0') for (const p of pixelPackets(0, frames[frames.length - 1], maxPacket)) out.push(step(p, pixelDelay));
   frames.forEach((f, i) => {
     if (i) out.push(step(frameState(i, FrameState.Save), 100), step(frameState(i + 1, FrameState.New), 100));
-    for (const p of pixelPackets(i + 1, f, maxPacket)) out.push(step(p, pixelDelay));
+    for (const p of pixelPackets(v === 'zero' && !still ? i : i + 1, f, maxPacket)) out.push(step(p, pixelDelay));
   });
   if (!still) out.push(step(frameState(frames.length, FrameState.Save), 100));
   const runDir = still ? direction : Direction.Up;
