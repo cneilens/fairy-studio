@@ -10,6 +10,7 @@ import {
   livePixels,
   power,
   runStored,
+  STAR_PIXEL_DELAY_MS,
   storedSpeedFor,
   scene,
   sceneSpeed,
@@ -198,7 +199,7 @@ export async function storeOnLight(d: FairyDevice, id: string, frames: Uint8Arra
     d,
     (max) => [
       { data: power(true), delayMs: 80 },
-      ...uploadSequence(frames, { speed: still ? 50 : storedSpeedFor(fps), direction: Direction.Static, brightness, maxPacket: max }),
+      ...uploadSequence(frames, { speed: still ? 50 : storedSpeedFor(fps), direction: Direction.Static, brightness, maxPacket: max, pixelDelayMs: STAR_PIXEL_DELAY_MS }),
     ],
     { replace: true, onProgress },
   );

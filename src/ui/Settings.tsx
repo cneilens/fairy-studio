@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { FairyDevice } from '../ble/device';
-import { devices, deviceTick, removeDevice, sendBuilt, stopLive } from '../ble/lights';
-import { Direction, enterLive, livePixels, power, uploadSequence } from '../protocol/commands';
+import { devices, deviceTick, removeDevice, stopLive } from '../ble/lights';
+import { enterLive, livePixels, power } from '../protocol/commands';
 import { frame, fromHex } from '../protocol/frame';
 import { GRID_PRESETS, ledIndex } from '../protocol/layout';
 import { DEFAULT_TREE, TreeLayout, strandIndex, topperIndex, treeCount } from '../protocol/tree';
@@ -33,20 +33,6 @@ function DeviceSettings({ d }: { d: FairyDevice }) {
         ...Array.from({ length: t.strands }, (_, s) => ({ index: strandIndex(t, s, 0), colour: WHITE })),
       ];
       await d.send([{ data: power(true), delayMs: 80 }, ...enterLive(), ...livePixels(ups, 20).map((data) => ({ data, delayMs: 20 }))], { replace: true });
-    });
-  /** Temporary: red, green, blue at about 2 s each, to find which upload variant avoids a blank frame. */
-  const [testFrames, setTestFrames] = useState('0,60,120');
-  const blankTest = (list: string) =>
-    act.run(`Frame test ${list}`, (progress) => {
-      const t = prof.tree!;
-      const n = t.strands * t.perStrand;
-      const frames = list.split(',').map((c) => new Uint8Array(n).fill(Number(c.trim()) & 0xff));
-      stopLive(d);
-      return sendBuilt(
-        d,
-        (max) => [{ data: power(true), delayMs: 80 }, ...uploadSequence(frames, { speed: 75, direction: Direction.Static, brightness: 100, maxPacket: max })],
-        { replace: true, onProgress: progress },
-      );
     });
   const countTest = () =>
     act.run('Marking every 10th light', async () => {
@@ -203,13 +189,6 @@ function DeviceSettings({ d }: { d: FairyDevice }) {
                   Expect a red star, a green first strand, a blue second strand, and a white light at the top of every strand. If the star stays dark or the white lights are
                   at the bottom, change the two settings above.
                 </p>
-                <div class="row wrap">
-                  <label class="field">
-                    <span>Test frame colours</span>
-                    <input value={testFrames} onInput={(e) => setTestFrames((e.target as HTMLInputElement).value)} />
-                  </label>
-                  <button class="small" onClick={() => blankTest(testFrames)}>Frames test</button>
-                </div>
               </>
             ) : (
               <>

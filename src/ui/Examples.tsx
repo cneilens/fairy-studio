@@ -179,7 +179,7 @@ export function StarExamples(p: { onEdit?: () => void }) {
           ))}
       </div>
       <p class="hint">
-        ▶ Play sends the pattern to the light, which then plays it by itself at a steady speed, even with this page closed. Sending takes about 2 seconds per frame; after
+        ▶ Play sends the pattern to the light, which then plays it by itself at a steady speed, even with this page closed. Sending takes about 4 seconds per frame; after
         that, the speed slider changes it instantly. Only the strands are sent: the star on top has its own setting (warm white or colour) above.
       </p>
     </Card>

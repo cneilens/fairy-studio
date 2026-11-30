@@ -145,8 +145,8 @@ export interface UploadOptions {
   direction: Direction;
   brightness: number;
   maxPacket?: number;
-  /** Experiment: 'vendor' numbers pixel frames 1..n; 'zero' numbers them 0..n-1; 'fill0' also draws the last frame into frame 0. */
-  variant?: 'vendor' | 'zero' | 'fill0';
+  /** Gap after each pixel packet. The star light silently drops packets that arrive too quickly. */
+  pixelDelayMs?: number;
 }
 
 /**
@@ -157,16 +157,14 @@ export function uploadSequence(frames: ArrayLike<number>[], o: UploadOptions): S
   const { speed, direction, brightness } = o;
   const maxPacket = o.maxPacket ?? LARGE_PACKET;
   const still = frames.length === 1;
-  const pixelDelay = maxPacket <= SMALL_PACKET ? 25 : 50;
+  const pixelDelay = o.pixelDelayMs ?? (maxPacket <= SMALL_PACKET ? 25 : 50);
   const out: Step[] = [step(picParam(still ? direction : 0, brightness, speed, PicKind.HueMode), 100)];
   out.push(step(picParam(0, brightness, speed, still ? PicKind.NewStatic : PicKind.NewAnimation), 100));
   if (!still) out.push(step(frameState(1, FrameState.New), 100));
   out.push(step(picParam(0, brightness, speed, PicKind.Edit), 100));
-  const v = o.variant ?? 'vendor';
-  if (!still && v === 'fill0') for (const p of pixelPackets(0, frames[frames.length - 1], maxPacket)) out.push(step(p, pixelDelay));
   frames.forEach((f, i) => {
     if (i) out.push(step(frameState(i, FrameState.Save), 100), step(frameState(i + 1, FrameState.New), 100));
-    for (const p of pixelPackets(v === 'zero' && !still ? i : i + 1, f, maxPacket)) out.push(step(p, pixelDelay));
+    for (const p of pixelPackets(i + 1, f, maxPacket)) out.push(step(p, pixelDelay));
   });
   if (!still) out.push(step(frameState(frames.length, FrameState.Save), 100));
   const runDir = still ? direction : Direction.Up;
@@ -185,7 +183,10 @@ export const storedFps = (speed: number) => 1000 / (STORED_FRAME_MS * (101 - spe
 /** Restarts the stored animation at a new speed, without uploading it again. */
 export const runStored = (speed: number, brightness: number): Step[] => [step(picParam(Direction.Up, brightness, speed, PicKind.RunAnimation), 50)];
 /** Rough upload time, from the per-packet and per-frame delays in uploadSequence with 20-byte packets. */
-export const uploadSeconds = (frames: number, leds: number) => (frames * (Math.ceil(leds / ledsPerPacket(SMALL_PACKET, true)) * 25 + 200) + 700) / 1000;
+export const uploadSeconds = (frames: number, leds: number, pixelDelayMs = STAR_PIXEL_DELAY_MS) =>
+  (frames * (Math.ceil(leds / ledsPerPacket(SMALL_PACKET, true)) * pixelDelayMs + 200) + 700) / 1000;
+/** Owner saw unlit and half-lit strands at 25 ms between packets: the light was dropping some. */
+export const STAR_PIXEL_DELAY_MS = 60;
 
 /** Puts the controller into live drawing mode (blank canvas, pixels show as soon as they arrive). */
 export function enterLive(brightness = 100): Step[] {
