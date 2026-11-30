@@ -6,6 +6,8 @@ Fairy Studio is a web app for controlling Hello Fairy Bluetooth LED lights, such
 
 You don't need a light to try it: every editor and the example library work without one. Connect a light when you want to send a design to it.
 
+![The curtain editor with the Santa example loaded](docs/screenshots/curtain.png)
+
 ![The example library: about 200 holiday designs for a 20 × 20 curtain](docs/screenshots/library.png)
 
 ![The Stars tab: solid colours, the star on top, and animated patterns for the strands](docs/screenshots/stars.png)
