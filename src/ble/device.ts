@@ -1,5 +1,5 @@
 import { DeviceInfo, parseDeviceInfo, parseFrames, toHex } from '../protocol/frame';
-import { CMD, LightStatus, SMALL_PACKET, Step, info, parseStatus, readSpeed, status } from '../protocol/commands';
+import { CMD, LightStatus, SMALL_PACKET, Step, TopperMode, info, parseStatus, parseTopper, readSpeed, readTopper, status } from '../protocol/commands';
 
 export const SERVICE = '49535343-fe7d-4ae5-8fa9-9fafd205e455';
 export const WRITE_CHAR = '49535343-8841-43f4-a8d4-ecbe34729bb3';
@@ -37,7 +37,7 @@ export class FairyDevice extends EventTarget {
   status: Status = 'disconnected';
   info?: DeviceInfo;
   /** Last state the light reported. */
-  state?: LightStatus & { speed?: number };
+  state?: LightStatus & { speed?: number; topper?: TopperMode };
   /**
    * Largest write to use. Tested controllers (PBESL14, PBESL18) negotiate the minimum BLE MTU,
    * so every write must fit in 20 bytes. Settings can raise this for controllers that accept more.
@@ -155,6 +155,9 @@ export class FairyDevice extends EventTarget {
           this.state = { ...this.state, ...st };
           this.emit();
         }
+      } else if (f.type === CMD.TOPPER && f.payload.length === 1) {
+        this.state = { ...(this.state ?? { on: true, mode: 0, scene: 0, brightness: 0 }), topper: parseTopper(f.payload) };
+        this.emit();
       } else if (f.type === CMD.SPEED && f.payload.length === 1) {
         this.state = { ...(this.state ?? { on: true, mode: 0, scene: 0, brightness: 0 }), speed: f.payload[0] };
         this.emit();
@@ -187,6 +190,7 @@ export class FairyDevice extends EventTarget {
     await this.send([
       { data: status(), delayMs: 150 },
       { data: readSpeed(), delayMs: 150 },
+      { data: readTopper(), delayMs: 150 },
     ]);
   }
 

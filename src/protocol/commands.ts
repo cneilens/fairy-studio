@@ -25,6 +25,7 @@ export const CMD = {
   TEXT_SAVE: 0xd9,
   PIXELS: 0xda,
   TEXT_LONG: 0xdb,
+  TOPPER: 0xa5,
 } as const;
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(v)));
@@ -54,6 +55,13 @@ export function scene(n: number, brightness: number, speed: number, enc: SceneEn
 }
 
 export const status = () => frame(CMD.STATUS);
+
+/** Star toppers on tree lights have three modes rather than individually controllable LEDs. */
+export const TOPPER_MODES = { warm: 0, colour: 1, off: 2 } as const;
+export type TopperMode = keyof typeof TOPPER_MODES;
+export const topperMode = (mode: TopperMode) => frame(CMD.TOPPER, [TOPPER_MODES[mode]]);
+export const readTopper = () => frame(CMD.TOPPER);
+export const parseTopper = (p: Uint8Array): TopperMode | undefined => (Object.keys(TOPPER_MODES) as TopperMode[]).find((k) => TOPPER_MODES[k] === p[0]);
 
 /** Built-in pattern speed, 1-100. Sending `0c` with no payload reads the current value. */
 export const sceneSpeed = (speed: number) => frame(CMD.SPEED, [clamp(speed, 1, 100)]);

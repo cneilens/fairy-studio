@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { DEFAULT_CURTAIN_LAYOUT, Layout } from '../protocol/layout';
-import { DEFAULT_TREE, TreeLayout, treeCount } from '../protocol/tree';
-import { TextMode, Direction } from '../protocol/commands';
-import { PatternSpec } from '../image/patterns';
+import { TextMode, Direction, TopperMode } from '../protocol/commands';
 import { fromHex, toHex } from '../protocol/frame';
 
 /** Minimal observable value with a Preact hook. */
@@ -54,8 +52,10 @@ export interface Profile {
   layout: Layout;
   /** LED count for strings that are not grids (stars). */
   ledCount: number;
-  /** Star topper + strands shape; when set, ledCount follows it. */
-  tree?: TreeLayout;
+  /** How many built-in effects to offer; the lights don't report this. */
+  maxScene: number;
+  sceneNames: Record<number, string>;
+  favourites: number[];
   packet: 'auto' | 'small' | 'large';
   brightness: number;
   speed: number;
@@ -63,7 +63,7 @@ export interface Profile {
   version?: number;
 }
 
-const PROFILE_VERSION = 2;
+const PROFILE_VERSION = 3;
 
 /** Best guess from the light's name; both tested models start with PBESL, so the model can't tell them apart. */
 export function guessRole(name: string, _model?: string): Role {
@@ -76,8 +76,10 @@ export function defaultProfile(name: string, model?: string): Profile {
   return {
     role,
     layout: { ...DEFAULT_CURTAIN_LAYOUT },
-    ledCount: role === 'star' ? treeCount(DEFAULT_TREE) : 400,
-    tree: role === 'star' ? { ...DEFAULT_TREE } : undefined,
+    ledCount: 400,
+    maxScene: 30,
+    sceneNames: {},
+    favourites: [],
     packet: 'auto',
     brightness: 80,
     speed: 50,
@@ -85,15 +87,12 @@ export function defaultProfile(name: string, model?: string): Profile {
   };
 }
 
-/** Version 1 defaulted to a 40×20 curtain and a 100-LED string, before the real lights were known. */
+/** Upgrades profiles saved by older versions of the app once. */
 function upgrade(p: Profile): Profile {
   if ((p.version ?? 1) >= PROFILE_VERSION) return p;
-  const out = { ...p, version: PROFILE_VERSION };
+  const out: Profile = { ...p, maxScene: p.maxScene ?? 30, sceneNames: p.sceneNames ?? {}, favourites: p.favourites ?? [], version: PROFILE_VERSION };
+  // Version 1 defaulted to a 40×20 curtain before the real lights were known.
   if (p.role === 'curtain' && p.layout.width === 40 && p.layout.height === 20) out.layout = { ...p.layout, width: 20, height: 20 };
-  if (p.role === 'star' && !p.tree) {
-    out.tree = { ...DEFAULT_TREE };
-    out.ledCount = treeCount(DEFAULT_TREE);
-  }
   return out;
 }
 
@@ -117,7 +116,6 @@ export interface Design {
   height: number;
   frames: string[];
   fps: number;
-  pattern?: PatternSpec;
   createdAt: number;
 }
 
@@ -140,6 +138,7 @@ export function deleteDesign(id: string) {
 export type LightAction =
   | { type: 'off' }
   | { type: 'colour'; hue: number; saturation: number; brightness: number }
+  | { type: 'builtin'; scene: number; brightness: number; speed: number }
   | { type: 'design'; designId: string; play: 'upload' | 'live'; speed: number; direction: Direction; brightness: number }
   | { type: 'text'; text: string; mode: TextMode; colours: number[]; speed: number; brightness: number };
 
@@ -148,6 +147,8 @@ export interface Scene {
   name: string;
   curtain?: LightAction;
   star?: LightAction;
+  /** Mode for the star on top of the star light. */
+  starTopper?: TopperMode;
 }
 
 export const scenes = new Store<{ scenes: Scene[] }>({ scenes: [] }, 'fairy.scenes');

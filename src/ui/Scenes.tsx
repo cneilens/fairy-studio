@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { OFF } from '../protocol/colour';
-import { Direction, TEXT_MODES, TextMode, power } from '../protocol/commands';
+import { Direction, TEXT_MODES, TextMode, TopperMode, power, topperMode } from '../protocol/commands';
 import { deviceFor, devices, runAction, sendBuilt } from '../ble/lights';
 import { LightAction, Role, Scene, library, scenes, useStore } from '../store/store';
 import { Card, ColourPicker, Select, Slider, useAction } from './common';
@@ -8,6 +8,7 @@ import { Card, ColourPicker, Select, Slider, useAction } from './common';
 const DEFAULTS: Record<LightAction['type'], LightAction> = {
   off: { type: 'off' },
   colour: { type: 'colour', hue: 0, saturation: 100, brightness: 80 },
+  builtin: { type: 'builtin', scene: 1, brightness: 80, speed: 50 },
   design: { type: 'design', designId: '', play: 'upload', speed: 50, direction: Direction.Static, brightness: 80 },
   text: { type: 'text', text: 'HELLO', mode: 'left-loop', colours: [0], speed: 50, brightness: 80 },
 };
@@ -19,6 +20,8 @@ function describe(a?: LightAction) {
       return 'off';
     case 'colour':
       return a.saturation ? `colour ${a.hue}°` : 'white';
+    case 'builtin':
+      return `built-in effect ${a.scene}`;
     case 'design':
       return `${library.get().designs.find((d) => d.id === a.designId)?.name ?? 'missing design'} (${a.play})`;
     case 'text':
@@ -29,7 +32,7 @@ function describe(a?: LightAction) {
 function ActionEditor(p: { role: Role; value?: LightAction; onChange: (a?: LightAction) => void }) {
   const lib = useStore(library);
   const a = p.value;
-  const designs = lib.designs.filter((d) => (p.role === 'star' ? d.kind === 'pattern' : d.kind !== 'pattern'));
+  const designs = lib.designs.filter((d) => d.kind !== 'pattern');
   const patch = (x: Partial<LightAction>) => p.onChange({ ...a!, ...x } as LightAction);
   return (
     <div class="action-editor">
@@ -40,8 +43,12 @@ function ActionEditor(p: { role: Role; value?: LightAction; onChange: (a?: Light
           ['none', 'Leave as is'],
           ['off', 'Turn off'],
           ['colour', 'Solid colour'],
-          ['design', p.role === 'curtain' ? 'Saved picture / animation' : 'Saved custom pattern'],
-          ...(p.role === 'curtain' ? ([['text', 'Text']] as [string, string][]) : []),
+          ...(p.role === 'curtain'
+            ? ([
+                ['design', 'Saved picture / animation'],
+                ['text', 'Text'],
+              ] as [string, string][])
+            : ([['builtin', 'Built-in effect']] as [string, string][])),
         ]}
         onChange={(t) => p.onChange(t === 'none' ? undefined : { ...DEFAULTS[t as LightAction['type']] })}
       />
@@ -52,6 +59,13 @@ function ActionEditor(p: { role: Role; value?: LightAction; onChange: (a?: Light
             onChange={(b) => patch(b === OFF ? { brightness: 0 } : b === 0xff ? { saturation: 0 } : { hue: b * 2, saturation: 100 })}
           />
           <Slider label="Brightness" value={a.brightness} min={1} max={100} onInput={(v) => patch({ brightness: v })} />
+        </>
+      )}
+      {a?.type === 'builtin' && (
+        <>
+          <Slider label="Effect" value={a.scene} min={1} max={120} onInput={(v) => patch({ scene: v })} />
+          <Slider label="Brightness" value={a.brightness} min={5} max={100} onInput={(v) => patch({ brightness: v })} />
+          <Slider label="Speed" value={a.speed} min={1} max={100} onInput={(v) => patch({ speed: v })} />
         </>
       )}
       {a?.type === 'design' && (
@@ -99,6 +113,9 @@ export function Scenes() {
         const d = deviceFor(role);
         if (a && d?.status === 'connected') jobs.push(runAction(d, a));
       }
+      const star = deviceFor('star');
+      if (s.starTopper && star?.status === 'connected')
+        jobs.push(sendBuilt(star, () => [{ data: topperMode(s.starTopper!), delayMs: 80 }], { stopLive: false }));
       if (!jobs.length) throw new Error('No connected lights for this scene');
       await Promise.all(jobs);
     });
@@ -121,7 +138,7 @@ export function Scenes() {
           </>
         }
       >
-        <p class="hint">A scene sets both lights at once, for example a snowy picture on the curtain with white twinkle on the stars.</p>
+        <p class="hint">A scene sets both lights at once, for example a snowman on the curtain with the star light in icy blue and a warm white star on top.</p>
         {act.view}
         <div class="scene-list">
           {list.map((s) => (
@@ -131,6 +148,7 @@ export function Scenes() {
               </button>
               <small>
                 Curtain: {describe(s.curtain)} · Stars: {describe(s.star)}
+                {s.starTopper ? ` · star on top: ${s.starTopper}` : ''}
               </small>
               <div class="row">
                 <button class="small" onClick={() => setEditing(s)}>
@@ -153,7 +171,20 @@ export function Scenes() {
           </label>
           <div class="row wrap top">
             <ActionEditor role="curtain" value={editing.curtain} onChange={(a) => setEditing({ ...editing, curtain: a })} />
-            <ActionEditor role="star" value={editing.star} onChange={(a) => setEditing({ ...editing, star: a })} />
+            <div class="col">
+              <ActionEditor role="star" value={editing.star} onChange={(a) => setEditing({ ...editing, star: a })} />
+              <Select
+                label="Star on top"
+                value={editing.starTopper ?? 'leave'}
+                options={[
+                  ['leave', 'Leave as is'],
+                  ['warm', 'Warm white'],
+                  ['colour', 'Colour'],
+                  ['off', 'Off'],
+                ]}
+                onChange={(v) => setEditing({ ...editing, starTopper: v === 'leave' ? undefined : (v as TopperMode) })}
+              />
+            </div>
           </div>
           <div class="row">
             <button

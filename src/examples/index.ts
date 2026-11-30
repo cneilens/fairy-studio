@@ -7,7 +7,6 @@ import { EXTRA_THANKSGIVING } from './thanksgiving-extra';
 
 export { THEMES } from './curtain';
 export type { Theme, CurtainExample } from './curtain';
-export { STAR_EXAMPLES } from './star';
 
 const order = Object.keys(THEMES);
 /** All curtain examples, grouped by theme with stills first. */

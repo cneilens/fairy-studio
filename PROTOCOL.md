@@ -75,6 +75,7 @@ AA 01 08  01 FF FF 01 02 05 00 28  E2
 | `03` | `02 SCENE V(2)` | Built-in pattern with brightness 10-1000 ("format A") | Verified: scene 5 at 400 read back as scene 5 at 40% |
 | `03` | `02 SCENE BRIGHT SPEED` | "Format B" from yamatt's notes | Verified **not** to work on PBESL18 (brightness read back wrong) |
 | `0c` | `SPEED` | Speed for built-in patterns, 1-100 | Verified |
+| `a5` | nothing to read, or `MODE` | Star-on-top mode for tree lights: 0 warm white, 1 colour, 2 off | Read verified on PBESL14 (replied 1); vendor app names it `tree_top_star_control` |
 | `d8` | `01 N SPEED 00 BRIGHT` | Built-in picture animations (curtains) | Reported |
 
 The controllers accept any scene number, even 200, without clamping. The number of real patterns therefore can't be read from the light and has to be set in the app's settings.
@@ -122,7 +123,7 @@ Curtain LEDs are wired down each column, then across: LED number = `x × height 
 
 ## Unknowns
 
-- The wiring order of the 8D1A star light. Its shape is known from the product description (a 24-LED star plus 9 strands of 40, 384 LEDs), but whether the star comes first and which way the strands run is not; Settings has a test pattern to find out. The 28E2 curtain is 20 × 20 (owner confirmed).
+- **The 8D1A star light (PBESL14) can't be drawn on from here.** Power, solid colour, built-in scenes, speed and the star-on-top mode work, but it ignored every per-LED method tried while someone watched it: live `d1` pixels, a hue-mode `d0`/`da` picture upload and the vendor's "DIY 1" block colours (`0d`). The vendor app can draw on it, so it uses a method not yet identified; a Bluetooth HCI capture of the vendor app drawing would show it. The 28E2 curtain is 20 × 20 (owner confirmed).
 - How many built-in patterns each light has. The controller does not clamp scene numbers.
 - The meaning of the first three status bytes and of replies to `04`, `06`, `07` and `10`.
 - The largest number of frames a light will store. Live playback avoids this limit.

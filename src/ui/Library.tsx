@@ -1,7 +1,7 @@
 import { Design, decodeFrame, deleteDesign, exportAll, importAll, library, useStore } from '../store/store';
 import { editor } from './editor';
 import { Card, Preview } from './common';
-import { CurtainExamples, StarExamples } from './Examples';
+import { CurtainExamples } from './Examples';
 import { OFF } from '../protocol/colour';
 
 function thumbFrames(d: Design) {
@@ -86,7 +86,6 @@ export function Library(p: { openCurtain: () => void }) {
         </div>
       </Card>
       <CurtainExamples openCurtain={p.openCurtain} />
-      <StarExamples />
     </div>
   );
 }

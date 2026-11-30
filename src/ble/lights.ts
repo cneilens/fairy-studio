@@ -8,6 +8,8 @@ import {
   enterLive,
   livePixels,
   power,
+  scene,
+  sceneSpeed,
   solidHsv,
   textSequence,
   uploadSequence,
@@ -161,6 +163,16 @@ export async function runAction(d: FairyDevice, a: LightAction) {
         () => [
           { data: power(true), delayMs: 80 },
           { data: solidHsv(a.hue, a.saturation * 10, a.brightness * 10), delayMs: 50 },
+        ],
+        { replace: true },
+      );
+    case 'builtin':
+      return sendBuilt(
+        d,
+        () => [
+          { data: power(true), delayMs: 80 },
+          { data: scene(a.scene, a.brightness, a.speed, 'wide'), delayMs: 80 },
+          { data: sceneSpeed(a.speed), delayMs: 50 },
         ],
         { replace: true },
       );

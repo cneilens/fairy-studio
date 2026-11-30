@@ -1,15 +1,12 @@
 import { useMemo, useState } from 'preact/hooks';
 import { CURTAIN_EXAMPLES, THEMES, Theme } from '../examples';
 import { ART_W, ART_H } from '../examples/curtain';
-import { STAR_EXAMPLES } from '../examples';
-import { asTree } from '../examples/star';
 import { Direction, power, uploadSequence } from '../protocol/commands';
 import { toLedOrder } from '../protocol/layout';
-import { DEFAULT_TREE, treeCount } from '../protocol/tree';
-import { playLive, sendBuilt, stopLive } from '../ble/lights';
-import { encodeFrame, profileFor, profiles, saveDesign, useStore } from '../store/store';
+import { playLive, sendBuilt } from '../ble/lights';
+import { profileFor, profiles, useStore } from '../store/store';
 import { editor, fitFrame, loadFrames } from './editor';
-import { Card, Preview, TreePreview, useAction, useDevice } from './common';
+import { Card, Preview, useAction, useDevice } from './common';
 
 type Filter = 'all' | Theme;
 
@@ -100,83 +97,6 @@ export function CurtainExamples(p: { openCurtain: () => void }) {
           ))}
       </div>
       <p class="hint">Uploading an animation stores every frame on the curtain and can take a while; Play streams it from here instantly.</p>
-    </Card>
-  );
-}
-
-export function StarExamples() {
-  const d = useDevice('star');
-  useStore(profiles);
-  const prof = d ? profileFor(d.name) : undefined;
-  const tree = d ? asTree(prof?.tree, prof?.ledCount ?? 100) : DEFAULT_TREE;
-  const [theme, setTheme] = useState<Filter>('christmas');
-  const [kind, setKind] = useState('all');
-  const [saved, setSaved] = useState('');
-  const act = useAction();
-  const built = useMemo(() => STAR_EXAMPLES.map((e) => ({ ...e, built: e.frames(tree) })), [JSON.stringify(tree)]);
-  return (
-    <Card title="Example star patterns">
-      <ThemeFilter value={theme} onChange={setTheme} kind={kind} setKind={setKind} />
-      {act.view}
-      <div class="library examples">
-        {built
-          .filter((e) => matches(e, theme, kind))
-          .map((e) => (
-            <div class="design">
-              <TreePreview frames={e.built} tree={tree} fps={e.fps} />
-              <b>{e.name}</b>
-              <small>
-                {THEMES[e.theme]} · {e.animated ? `${e.built.length} frames` : 'still'}
-              </small>
-              <div class="row wrap">
-                <button
-                  class="small"
-                  disabled={!d || act.busy}
-                  onClick={() =>
-                    act.run('Playing', async () => {
-                      await d!.send([{ data: power(true), delayMs: 80 }], { replace: true });
-                      void playLive(d!, e.built, e.fps, prof?.brightness ?? 80);
-                    })
-                  }
-                >
-                  ▶ Play
-                </button>
-                {!e.animated && (
-                  <button
-                    class="small"
-                    disabled={!d || act.busy}
-                    title="Store on the light"
-                    onClick={() =>
-                      act.run('Uploading', (progress) =>
-                        sendBuilt(
-                          d!,
-                          (max) => [{ data: power(true), delayMs: 80 }, ...uploadSequence(e.built, { speed: 50, direction: Direction.Static, brightness: 100, maxPacket: max })],
-                          { replace: true, onProgress: progress },
-                        ),
-                      )
-                    }
-                  >
-                    ⬆ Upload
-                  </button>
-                )}
-                <button
-                  class="small"
-                  onClick={() => {
-                    saveDesign({ name: e.name, kind: 'pattern', width: treeCount(tree), height: 1, fps: e.fps, frames: e.built.map(encodeFrame) });
-                    setSaved(e.id);
-                    setTimeout(() => setSaved(''), 1500);
-                  }}
-                >
-                  {saved === e.id ? 'Saved' : '💾 Save'}
-                </button>
-                <button class="small" disabled={!d} onClick={() => d && (stopLive(d), d.cancel())}>
-                  ■
-                </button>
-              </div>
-            </div>
-          ))}
-      </div>
-      <p class="hint">Patterns follow the star shape and wiring set in Settings.</p>
     </Card>
   );
 }

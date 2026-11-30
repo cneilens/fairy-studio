@@ -123,3 +123,6 @@ canvas.preview.tree { width: 100%; max-width: 360px; aspect-ratio: 360 / 400; ma
 code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; font-size: 0.85em; }
 .library.examples { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
 .library.examples canvas.preview.tree { max-width: 100%; }
+button.quick { display: inline-flex; align-items: center; gap: 6px; }
+button.quick i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+button.quick.on { border-color: var(--accent); }
