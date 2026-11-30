@@ -4,6 +4,12 @@ Fairy Studio is a web app for controlling Hello Fairy Bluetooth LED lights, such
 
 **Open it:** https://cneilens.github.io/fairy-studio/
 
+You don't need a light to try it: every editor and the example library work without one. Connect a light when you want to send a design to it.
+
+![The example library: about 200 holiday designs for a 20 × 20 curtain](docs/screenshots/library.png)
+
+![The Stars tab: solid colours, the star on top, and animated patterns for the strands](docs/screenshots/stars.png)
+
 ## What it does
 
 | Area | Features |
@@ -13,10 +19,32 @@ Fairy Studio is a web app for controlling Hello Fairy Bluetooth LED lights, such
 | Curtain: text | Send text in the light's own font, or draw text in any computer font as an editable animation. |
 | Curtain: sending | **Upload** stores the design on the light, so it keeps playing after you disconnect. **Play live** streams any number of frames at any speed while the tab is open. **Paint directly** shows each brush stroke on the curtain as you draw. |
 | Stars | On/off, one-tap holiday colours, any solid colour and brightness, the star-on-top mode (warm white, colour or off), the light's 8 built-in modes with speed and a hands-free tour, plus example patterns for the strands (Christmas has 20+ still and 20+ animated) with an animation speed control (▶ Play sends the animation to the light, which then plays it by itself at an exact speed; the slider retunes it instantly), a pattern generator, and a star pattern editor: paint lights or whole strands, rotate or slide colours, build animations frame by frame (or generate a spin or fall), set the speed, then play, upload or save. Any example or saved pattern can be opened in the editor with ✏️ Edit. |
-| Examples | About 200 ready-made curtain designs for Christmas (including Santa, reindeer and elves), New Year, Halloween and Thanksgiving: at least 20 still and 20 animated per holiday for the 20 × 20 curtain,. Play, upload, edit or save any of them. |
+| Examples | About 200 ready-made curtain designs for Christmas (including Santa, reindeer and elves), New Year, Halloween and Thanksgiving: at least 20 still and 20 animated per holiday for the 20 × 20 curtain. Play, upload, edit or save any of them. |
 | Scenes | Set the curtain and stars together with one tap, plus all on and all off. |
 | Library | Saved designs, patterns and scenes stay in the browser. Export and import them as a single JSON file. |
 | Settings | Grid size and wiring for each light, a layout test pattern, LED count with a counting aid, packet size, and a raw protocol console. |
+
+## Tested lights
+
+Fairy Studio talks to the lights over the same Bluetooth protocol as the Hello Fairy phone app. It has been tested on these two:
+
+| Light | Bluetooth name | Model | Size | Status |
+|---|---|---|---|---|
+| LED curtain | `Hello Fairy-28E2` | PBESL18 | 20 × 20 (400 LEDs) | Everything works: drawing, pictures, text, upload and live play |
+| Star light (star on top + 9 strands) | `Hello Fairy-8D1A` | PBESL14, firmware 3.2.3 | 9 strands × 35 (317 LEDs) | Colours, built-in modes, star-on-top mode and stored patterns work; live streaming is slower than requested |
+
+Other lights that use the Hello Fairy app will probably connect, but their size, wiring and supported features may differ. If you try one, please [report what worked](https://github.com/cneilens/fairy-studio/issues/new?template=light-report.yml) so it can be added here.
+
+## Getting started
+
+You need Chrome or Edge on a Mac, Windows PC, Linux or Android phone. Safari, iPhone and iPad can't be used because they don't support Web Bluetooth.
+
+1. Plug in the light and close the Hello Fairy app on your phone. A light accepts only one connection at a time.
+2. Open https://cneilens.github.io/fairy-studio/ and click **Connect a light**. Choose `Hello Fairy-…` in Chrome's list.
+3. Try a ready-made design: go to **Library**, pick a holiday and press **▶ Play** or **⬆ Upload** on any curtain design. For a star light, use the **Stars** tab.
+4. To make your own, use **Curtain → Draw & animate**, **Picture or GIF** or **Text**, or the star pattern editor on the **Stars** tab.
+
+The steps below cover setting up the size and wiring if a design looks wrong on your light.
 
 ## Using it
 
@@ -33,6 +61,7 @@ Safari and iOS can't be used because they don't support Web Bluetooth.
 - Each LED shows one pure colour, white or off, with no per-LED dimming. The picture converter maps every pixel to one of those, and dithering can suggest shading.
 - The tested controllers accept only 20-byte writes, so uploading an 800-LED frame takes a few seconds.
 - Uploading many frames may exceed what a controller can store. Play live has no frame limit.
+- The star light drops packets that arrive too quickly, so uploading a star animation takes about 4 seconds per frame. Once stored, it plays at an exact speed by itself.
 
 How the lights communicate, and which details were checked on real hardware, is documented in [PROTOCOL.md](PROTOCOL.md).
 

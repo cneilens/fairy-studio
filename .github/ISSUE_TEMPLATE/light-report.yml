@@ -1,0 +1,56 @@
+name: Light report
+description: Tell us how Fairy Studio worked with your light, so it can be added to the tested lights list.
+title: "Light report: "
+labels: ["light report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying Fairy Studio. The model and firmware are shown in **Settings** after connecting (press **Read info** if they're blank).
+  - type: input
+    id: product
+    attributes:
+      label: Product
+      description: What the light is and where it was bought, with a link if you have one.
+      placeholder: "6.6 × 6.6 ft LED curtain, 400 LEDs, Amazon (link)"
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: Bluetooth name
+      placeholder: "Hello Fairy-28E2"
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model and firmware (from Settings)
+      placeholder: "PBESL18 · firmware 3.2.3"
+  - type: input
+    id: size
+    attributes:
+      label: Size and wiring that worked
+      description: For a curtain, the grid size and wiring settings that made **Test layout** look right. For a string or star light, the number of LEDs or strands.
+      placeholder: "20 × 20, columns, starting top-left"
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What worked
+      options:
+        - label: Connecting
+        - label: On, off and solid colours
+        - label: Built-in effects
+        - label: Drawing or live play (designs appear straight away)
+        - label: Upload (designs keep playing after disconnecting)
+        - label: Text
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything that didn't work or looked wrong
+      description: Wrong colours, mirrored or shifted pictures, missing lights, errors in the protocol console, and so on.
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and computer
+      placeholder: "Chrome 131 on macOS 15"
