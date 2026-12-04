@@ -34,6 +34,7 @@ Fairy Studio talks to the lights over the same Bluetooth protocol as the Hello F
 |---|---|---|---|---|
 | LED curtain | `Hello Fairy-28E2` | PBESL18 | 20 × 20 (400 LEDs) | Everything works: drawing, pictures, text, upload and live play |
 | Star light (star on top + 9 strands) | `Hello Fairy-8D1A` | PBESL14, firmware 3.2.3 | 9 strands × 35 (317 LEDs) | Colours, built-in modes, star-on-top mode and stored patterns work; live streaming is slower than requested |
+| Star light (star on top + 9 strands) | `Hello Fairy-0E86PPPP` | M9, firmware 3.0.1 | 9 strands × 25 (225 LEDs) | Being tested |
 
 Other lights that use the Hello Fairy app will probably connect, but their size, wiring and supported features may differ. If you try one, please [report what worked](https://github.com/cneilens/fairy-studio/issues/new?template=light-report.yml) so it can be added here.
 

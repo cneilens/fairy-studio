@@ -83,7 +83,7 @@ export const STAR_EFFECT_NAMES: Record<number, string> = {
 
 /** Best guess from the light's name; both tested models start with PBESL, so the model can't tell them apart. */
 export function guessRole(name: string, _model?: string): Role {
-  if (/star/i.test(name) || /8D1A/i.test(name) || /PBESL14/i.test(_model ?? '')) return 'star';
+  if (/star/i.test(name) || /8D1A/i.test(name) || /^(PBESL14|M9)$/i.test(_model ?? '')) return 'star';
   return 'curtain';
 }
 
