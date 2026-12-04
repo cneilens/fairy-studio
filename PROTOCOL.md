@@ -131,3 +131,8 @@ Curtain LEDs are wired down each column, then across: LED number = `x × height 
 - How many built-in patterns each light has. The controller does not clamp scene numbers.
 - The meaning of the first three status bytes and of replies to `04`, `06`, `07` and `10`.
 - The largest number of frames a light will store. Live playback avoids this limit.
+
+## M9 star light (0E86PPPP)
+
+A second star light with an `M9` controller, firmware 3.0.1 and 9 strands of 25, accepts the same commands as the PBESL14: solid colour, and `d0`/`d7`/`da` uploads of still and animated strand patterns (verified by its owner). Unlike the PBESL14, it acknowledges commands (`AA 02 00 AC` after power, `AA 03 00 AD` after colour). Its device-info reply is longer: after the `3.0.1M9` text it has extra bytes (`E1 01 01 19 00 03 06 02 03 5F 08 03 0C 00 0D 18 0E 01`) whose meaning is unknown; `19` may be the 25 LEDs per strand.
+

@@ -79,7 +79,11 @@ export function starTargets(): FairyDevice[] {
 export function forStars(fn: (d: FairyDevice, first: boolean) => Promise<unknown> | void, targets = starTargets()) {
   const ds = targets.filter((d) => d.status === 'connected');
   if (!ds.length) return Promise.reject(new Error('No star light connected'));
-  return Promise.all(ds.map((d, i) => fn(d, i === 0)));
+  // Let every light finish even if one fails, then report the ones that failed.
+  return Promise.allSettled(ds.map(async (d, i) => fn(d, i === 0))).then((rs) => {
+    const failed = rs.flatMap((r, i) => (r.status === 'rejected' ? [`${ds[i].name.replace('Hello Fairy-', '')}: ${(r.reason as Error)?.message ?? r.reason}`] : []));
+    if (failed.length) throw new Error(failed.join(' · '));
+  });
 }
 
 /** Fits star frames drawn for one tree onto a light's own tree, then keeps only the strands for sending. */
@@ -221,6 +225,10 @@ export const storedNow = new Store<Record<string, { id: string; fps: number }>>(
  */
 export async function storeOnLight(d: FairyDevice, id: string, frames: Uint8Array[], fps: number, brightness: number, onProgress?: (done: number, total: number) => void) {
   stopLive(d);
+  // Bluetooth writes aren't acknowledged, so a light that has drifted out of range would silently ignore a long upload. Check it answers first.
+  await d.requestInfo(2500).catch(() => {
+    throw new Error("isn't answering. It's probably at the edge of Bluetooth range: move the computer closer, then reconnect it in Settings.");
+  });
   const still = frames.length === 1;
   await sendBuilt(
     d,
