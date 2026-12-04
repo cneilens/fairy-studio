@@ -62,6 +62,13 @@ describe('star on top', () => {
     expect(storedSpeedFor(0.01)).toBe(1);
     expect(toHex(runStored(50, 100)[0].data)).toBe('AAD0040164320217');
   });
+  it('can leave out the hue-mode step, which the star light rejects', () => {
+    const f = [new Uint8Array(3).fill(0)];
+    const kinds = (o: { hueModeStep?: boolean }) =>
+      uploadSequence(f, { speed: 50, direction: Direction.Static, brightness: 100, ...o }).filter((s) => s.data[1] === 0xd0).map((s) => s.data[6]);
+    expect(kinds({})).toEqual([6, 3, 0, 4, 1]);
+    expect(kinds({ hueModeStep: false })).toEqual([3, 0, 4, 1]);
+  });
   it('sets and reads the topper mode', () => {
     expect(toHex(topperMode('off'))).toBe(toHex(frame(0xa5, [2])));
     expect(toHex(topperMode('warm'))).toBe(toHex(frame(0xa5, [0])));

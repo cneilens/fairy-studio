@@ -147,6 +147,11 @@ export interface UploadOptions {
   maxPacket?: number;
   /** Gap after each pixel packet. The star light silently drops packets that arrive too quickly. */
   pixelDelayMs?: number;
+  /**
+   * Send the "hue mode" step first. The curtain needs it; the star light (PBESL14) drops its connection when it
+   * gets it, and the vendor app never sends it to star lights.
+   */
+  hueModeStep?: boolean;
 }
 
 /**
@@ -158,7 +163,7 @@ export function uploadSequence(frames: ArrayLike<number>[], o: UploadOptions): S
   const maxPacket = o.maxPacket ?? LARGE_PACKET;
   const still = frames.length === 1;
   const pixelDelay = o.pixelDelayMs ?? (maxPacket <= SMALL_PACKET ? 25 : 50);
-  const out: Step[] = [step(picParam(still ? direction : 0, brightness, speed, PicKind.HueMode), 100)];
+  const out: Step[] = o.hueModeStep === false ? [] : [step(picParam(still ? direction : 0, brightness, speed, PicKind.HueMode), 100)];
   out.push(step(picParam(0, brightness, speed, still ? PicKind.NewStatic : PicKind.NewAnimation), 100));
   if (!still) out.push(step(frameState(1, FrameState.New), 100));
   out.push(step(picParam(0, brightness, speed, PicKind.Edit), 100));

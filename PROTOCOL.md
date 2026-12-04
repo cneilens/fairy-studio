@@ -136,3 +136,9 @@ Curtain LEDs are wired down each column, then across: LED number = `x × height 
 
 A second star light with an `M9` controller, firmware 3.0.1 and 9 strands of 25, accepts the same commands as the PBESL14: solid colour, and `d0`/`d7`/`da` uploads of still and animated strand patterns (verified by its owner). Unlike the PBESL14, it acknowledges commands (`AA 02 00 AC` after power, `AA 03 00 AD` after colour). Its device-info reply is longer: after the `3.0.1M9` text it has extra bytes (`E1 01 01 19 00 03 06 02 03 5F 08 03 0C 00 0D 18 0E 01`) whose meaning is unknown; `19` may be the 25 LEDs per strand.
 
+## Star light uploads: no hue-mode step
+
+On 4 December the 8D1A star light (PBESL14) stopped accepting uploads after its owner used the vendor app with it again: after the first `d0` "hue mode" (kind 6) command it silently stopped responding, and Chrome reported a disconnect on the next write. A Bluetooth HCI capture from an Android phone showed the vendor app's DIY upload for this light is `d0` kind 3 (new picture), kind 0 (edit), `da` pixel packets, kind 4 (save), kind 1 (show), with no kind 6 step. Uploading the same way from Fairy Studio worked (verified: 10 green lights). Star uploads now leave out the kind 6 step; the curtain still sends it.
+
+The vendor app also sends `AA 20 03 00 01 00` and `AA 05 07 …` (probably a clock sync) right after connecting; neither is needed for uploads.
+
