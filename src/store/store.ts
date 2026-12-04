@@ -83,7 +83,7 @@ export const STAR_EFFECT_NAMES: Record<number, string> = {
 
 /** Best guess from the light's name; both tested models start with PBESL, so the model can't tell them apart. */
 export function guessRole(name: string, _model?: string): Role {
-  if (/star/i.test(name) || /8D1A/i.test(name)) return 'star';
+  if (/star/i.test(name) || /8D1A/i.test(name) || /PBESL14/i.test(_model ?? '')) return 'star';
   return 'curtain';
 }
 
@@ -142,6 +142,8 @@ export interface Design {
   frames: string[];
   fps: number;
   pattern?: PatternSpec;
+  /** For star patterns: the tree shape the frames were drawn for, so they can be fitted to other star lights. */
+  tree?: TreeLayout;
   createdAt: number;
 }
 

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { OFF } from '../protocol/colour';
 import { storedFps, storedSpeedFor, uploadSeconds } from '../protocol/commands';
-import { DEFAULT_TREE, rotate, slide, toStrandOrder, treeCount, treePositions } from '../protocol/tree';
-import { setStoredSpeed, storeOnLight, storedNow } from '../ble/lights';
+import { DEFAULT_TREE, fitTree, inferTree, rotate, slide, treeCount, treePositions } from '../protocol/tree';
+import { forStars, setStoredSpeed, starFrames, storeOnLight, storedNow } from '../ble/lights';
 import { Store, decodeFrame, encodeFrame, profileFor, profiles, saveDesign, useStore } from '../store/store';
 import { Card, ColourPicker, Slider, Toggle, TreePreview, TREE_H, TREE_W, drawTree, treeGeometry, useAction, useDevice } from './common';
 
@@ -85,6 +85,8 @@ const TOOLS: [Tool, string, string][] = [
   ['picker', '💧', 'Pick a colour from the tree'],
 ];
 
+const len0 = (fs: Uint8Array[]) => fs[0]?.length ?? 0;
+
 export function StarEditor() {
   const d = useDevice('star');
   useStore(profiles);
@@ -104,10 +106,13 @@ export function StarEditor() {
   const xy = treeGeometry(tree);
   const pos = treePositions(tree);
 
-  // Frames made for a different tree shape can't be edited; start fresh rather than corrupt them.
+  // Frames made for a different tree shape are fitted to this one when their shape can be worked out.
   useEffect(() => {
-    if (s.frames[0]?.length !== count) starEditor.set({ ...s, frames: [blank(count)], current: 0, designId: undefined });
-  }, [count]);
+    const len = s.frames[0]?.length;
+    if (len === count) return;
+    const from = len ? inferTree(len) : undefined;
+    starEditor.set(from ? { ...s, frames: s.frames.map((f) => fitTree(from, tree, f)) } : { ...s, frames: [blank(count)], current: 0, designId: undefined });
+  }, [count, len0(s.frames)]);
 
   const frame = s.frames[s.current] ?? blank(count);
   // The light plays stored animations at exact speeds in fixed steps; preview at the speed it will use.
@@ -116,7 +121,7 @@ export function StarEditor() {
   const strandCount = prof?.tree ? tree.strands * tree.perStrand : count;
   const changeSpeed = (v: number) => {
     starEditor.set((x) => ({ ...x, fps: v }));
-    if (d && onLight) void setStoredSpeed(d, storedFps(storedSpeedFor(v)), brightness);
+    if (d && onLight) void forStars((x) => setStoredSpeed(x, storedFps(storedSpeedFor(v)), brightness)).catch(() => undefined);
   };
   useEffect(() => {
     if (!playing && ref.current) drawTree(ref.current, xy, frame, onion ? s.frames[s.current - 1] : undefined, true);
@@ -203,7 +208,6 @@ export function StarEditor() {
     });
   };
 
-  const toLight = () => (d && prof?.tree ? s.frames.map((f) => toStrandOrder(tree, f)) : s.frames);
 
   return (
     <Card
@@ -213,7 +217,7 @@ export function StarEditor() {
           <input class="name" value={s.name} onInput={(e) => starEditor.set((x) => ({ ...x, name: (e.target as HTMLInputElement).value }))} />
           <button
             onClick={() => {
-              const design = saveDesign({ id: s.designId, name: s.name || 'My star pattern', kind: 'pattern', width: count, height: 1, fps: s.fps, frames: s.frames.map(encodeFrame) });
+              const design = saveDesign({ id: s.designId, name: s.name || 'My star pattern', kind: 'pattern', width: count, height: 1, fps: s.fps, tree, frames: s.frames.map(encodeFrame) });
               starEditor.set((x) => ({ ...x, designId: design.id }));
               setSaved('Saved');
               setTimeout(() => setSaved(''), 1500);
@@ -296,7 +300,7 @@ export function StarEditor() {
               class="primary"
               disabled={!d || act.busy}
               title="Sends the pattern to the light, which then plays it by itself"
-              onClick={() => act.run('Sending to the light', (progress) => storeOnLight(d!, 'editor', toLight(), lightFps, brightness, progress))}
+              onClick={() => act.run('Sending to the light', (progress) => forStars((x, first) => storeOnLight(x, 'editor', starFrames(x, s.frames, tree), lightFps, brightness, first ? progress : undefined)))}
             >
               ▶ Play on light
             </button>

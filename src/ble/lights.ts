@@ -19,7 +19,7 @@ import {
   uploadSequence,
 } from '../protocol/commands';
 import { toLedOrder } from '../protocol/layout';
-import { toStrandOrder, treeCount } from '../protocol/tree';
+import { TreeLayout, fitTree, inferTree, toStrandOrder, treeCount } from '../protocol/tree';
 
 export const devices = new Store<FairyDevice[]>([]);
 /** Bumped whenever any device changes so views re-render. */
@@ -62,8 +62,35 @@ export function removeDevice(d: FairyDevice) {
   devices.set((l) => l.filter((x) => x !== d));
 }
 
+/** Which star light the Stars tab controls: one light's name, or 'all'. */
+export const starTarget = new Store<{ name: string }>({ name: 'all' }, 'fairy.starTarget');
+
+export const starLights = () => devices.get().filter((d) => profileFor(d.name, d.info?.model).role === 'star');
+
+/** The star lights the Stars tab sends to: the chosen one, or all of them. */
+export function starTargets(): FairyDevice[] {
+  const all = starLights();
+  const t = starTarget.get().name;
+  const chosen = t === 'all' ? all : all.filter((d) => d.name === t);
+  return chosen.length ? chosen : all;
+}
+
+/** Runs an action on every targeted, connected star light at once. `first` is true for one of them, for progress reporting. */
+export function forStars(fn: (d: FairyDevice, first: boolean) => Promise<unknown> | void, targets = starTargets()) {
+  const ds = targets.filter((d) => d.status === 'connected');
+  if (!ds.length) return Promise.reject(new Error('No star light connected'));
+  return Promise.all(ds.map((d, i) => fn(d, i === 0)));
+}
+
+/** Fits star frames drawn for one tree onto a light's own tree, then keeps only the strands for sending. */
+export function starFrames(d: FairyDevice, frames: Uint8Array[], from?: TreeLayout): Uint8Array[] {
+  const t = profileFor(d.name, d.info?.model).tree;
+  if (!t) return frames;
+  return frames.map((f) => toStrandOrder(t, from && f.length === treeCount(from) ? fitTree(from, t, f) : f));
+}
+
 export function deviceFor(role: Role): FairyDevice | undefined {
-  const all = devices.get().filter((d) => profileFor(d.name).role === role);
+  const all = role === 'star' ? starTargets() : devices.get().filter((d) => profileFor(d.name).role === role);
   return all.find((d) => d.status === 'connected') ?? all[0];
 }
 
@@ -219,8 +246,10 @@ export function designFrames(design: Design, d: FairyDevice): Uint8Array[] {
   const prof = profileFor(d.name, d.info?.model);
   const frames = design.frames.map(decodeFrame);
   if (design.kind === 'pattern') {
-    // Star patterns are stored with the star on top; only the strands are sent to the light.
+    // Star patterns are stored with the star on top; they're fitted to this light's tree and only the strands are sent.
     const t = prof.tree;
+    const from = design.tree ?? inferTree(design.width);
+    if (t && from && treeCount(from) === design.width) return frames.map((f) => toStrandOrder(t, fitTree(from, t, f)));
     return t && design.width === treeCount(t) ? frames.map((f) => toStrandOrder(t, f)) : frames;
   }
   const l = prof.layout;

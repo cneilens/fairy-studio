@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { OFF } from '../protocol/colour';
 import { Direction, TEXT_MODES, TextMode, TopperMode, power, topperMode } from '../protocol/commands';
-import { deviceFor, devices, runAction, sendBuilt } from '../ble/lights';
+import { deviceFor, devices, runAction, sendBuilt, starLights } from '../ble/lights';
 import { LightAction, Role, Scene, library, scenes, useStore } from '../store/store';
 import { Card, ColourPicker, Select, Slider, useAction } from './common';
 
@@ -111,14 +111,13 @@ export function Scenes() {
   const apply = (s: Scene) =>
     act.run(`Applying ${s.name}`, async () => {
       const jobs: Promise<unknown>[] = [];
-      for (const role of ['curtain', 'star'] as Role[]) {
-        const a = s[role];
-        const d = deviceFor(role);
-        if (a && d?.status === 'connected') jobs.push(runAction(d, a));
+      const curtain = deviceFor('curtain');
+      if (s.curtain && curtain?.status === 'connected') jobs.push(runAction(curtain, s.curtain));
+      // Scenes set every star light, whichever one the Stars tab is showing.
+      for (const star of starLights().filter((d) => d.status === 'connected')) {
+        if (s.star) jobs.push(runAction(star, s.star));
+        if (s.starTopper) jobs.push(sendBuilt(star, () => [{ data: topperMode(s.starTopper!), delayMs: 80 }], { stopLive: false }));
       }
-      const star = deviceFor('star');
-      if (s.starTopper && star?.status === 'connected')
-        jobs.push(sendBuilt(star, () => [{ data: topperMode(s.starTopper!), delayMs: 80 }], { stopLive: false }));
       if (!jobs.length) throw new Error('No connected lights for this scene');
       await Promise.all(jobs);
     });

@@ -101,3 +101,31 @@ export function slide(t: TreeLayout, f: Uint8Array, dir: number) {
     if (from !== undefined) f[i] = src[from];
   });
 }
+
+const sameShape = (a: TreeLayout, b: TreeLayout) =>
+  a.topper === b.topper && a.strands === b.strands && a.perStrand === b.perStrand && a.topperFirst === b.topperFirst && a.strandOrder === b.strandOrder;
+
+/**
+ * Fits a frame drawn for one tree onto a differently sized tree, matching strands and relative height,
+ * so a pattern made for 9 strands of 35 also plays on 9 strands of 25.
+ */
+export function fitTree(from: TreeLayout, to: TreeLayout, f: ArrayLike<number>): Uint8Array {
+  if (sameShape(from, to)) return Uint8Array.from(f);
+  const out = new Uint8Array(treeCount(to)).fill(0xfe);
+  treePositions(to).forEach((p, i) => {
+    if (p.part === 'topper') {
+      if (from.topper) out[i] = f[topperIndex(from, p.i % from.topper)];
+      return;
+    }
+    const s = Math.min(from.strands - 1, Math.floor((p.strand * from.strands) / to.strands));
+    const depth = Math.min(from.perStrand - 1, Math.floor(((p.depth + 0.5) * from.perStrand) / to.perStrand));
+    out[i] = f[strandIndex(from, s, depth)];
+  });
+  return out;
+}
+
+/** Guesses the tree a saved pattern was drawn for from its LED count, assuming the usual star and strand count. */
+export function inferTree(count: number): TreeLayout | undefined {
+  const rest = count - DEFAULT_TREE.topper;
+  return rest > 0 && rest % DEFAULT_TREE.strands === 0 ? { ...DEFAULT_TREE, perStrand: rest / DEFAULT_TREE.strands } : undefined;
+}

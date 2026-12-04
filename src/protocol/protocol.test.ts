@@ -23,7 +23,7 @@ import {
 } from './commands';
 import { ledIndex, toLedOrder, DEFAULT_CURTAIN_LAYOUT } from './layout';
 import { OFF, WHITE, rgbToByte, byteToRgb } from './colour';
-import { TreeLayout, rotate, slide, strandIndex, toStrandOrder, topperIndex, treeCount, treePositions } from './tree';
+import { TreeLayout, fitTree, inferTree, rotate, slide, strandIndex, toStrandOrder, topperIndex, treeCount, treePositions } from './tree';
 
 // Golden packets were captured from the vendor app by github.com/yamatt/curtains (NOTES.md)
 // and github.com/Craterbrain/fairy-lights (PROTOCOL.md), or from a real 8D1A star string.
@@ -192,6 +192,20 @@ describe('tree layout', () => {
     expect(Array.from(out.slice(0, 3))).toEqual([0, 1, 2]);
     const up = { ...t, strandOrder: 'up' as const };
     expect(Array.from(toStrandOrder(up, depthOf(up)).slice(0, 3))).toEqual([39, 38, 37]);
+  });
+  it('fits a pattern from 9 strands of 35 onto 9 strands of 25, keeping strands and relative height', () => {
+    const big: TreeLayout = { topper: 24, strands: 9, perStrand: 35, topperFirst: true, strandOrder: 'down' };
+    const small: TreeLayout = { ...big, perStrand: 25 };
+    // Each light's colour is its strand number, plus 100 for the bottom half of the strand.
+    const f = Uint8Array.from(treePositions(big), (p) => (p.part === 'topper' ? 200 : p.strand + (p.depth >= 17.5 ? 100 : 0)));
+    const out = fitTree(big, small, f);
+    expect(out.length).toBe(treeCount(small));
+    treePositions(small).forEach((p, i) => {
+      if (p.part === 'topper') expect(out[i]).toBe(200);
+      else expect(out[i]).toBe(p.strand + (p.depth >= 12.5 ? 100 : 0));
+    });
+    expect(inferTree(treeCount(small))).toEqual(small);
+    expect(inferTree(100)).toBeUndefined();
   });
   it('rotates colours round the strands and slides them down', () => {
     const small: TreeLayout = { topper: 2, strands: 3, perStrand: 2, topperFirst: true, strandOrder: 'down' };

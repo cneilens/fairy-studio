@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { OFF, WHITE, byteToCss } from '../protocol/colour';
 import { TopperMode, power, sceneSpeed, storedFps, storedSpeedFor, topperMode } from '../protocol/commands';
 import { DEFAULT_PATTERN, PATTERN_KINDS, PatternKind, PatternSpec, TREE_KINDS, generatePattern } from '../image/patterns';
-import { DEFAULT_TREE, toStrandOrder, treeCount } from '../protocol/tree';
-import { runAction, sendBuilt, setStoredSpeed, storeOnLight, storedNow } from '../ble/lights';
+import { DEFAULT_TREE, treeCount } from '../protocol/tree';
+import { deviceTick, devices, forStars, runAction, sendBuilt, setStoredSpeed, starFrames, starLights, starTarget, storeOnLight, storedNow } from '../ble/lights';
 import { STAR_EFFECT_NAMES, encodeFrame, profileFor, profiles, saveDesign, updateProfile, useStore } from '../store/store';
 import { StarExamples } from './Examples';
 import { StarEditor, openInStarEditor } from './StarEditor';
@@ -30,7 +30,7 @@ function SolidColour() {
   const send = (c: number, b: number) =>
     d?.status === 'connected' &&
     act.run('Colour', () =>
-      runAction(d, c === OFF ? { type: 'off' } : { type: 'colour', hue: c === WHITE ? 0 : c * 2, saturation: c === WHITE ? 0 : 100, brightness: b }),
+      forStars((x) => runAction(x, c === OFF ? { type: 'off' } : { type: 'colour', hue: c === WHITE ? 0 : c * 2, saturation: c === WHITE ? 0 : 100, brightness: b })),
     );
   const pick = (c: number) => {
     setColour(c);
@@ -41,10 +41,10 @@ function SolidColour() {
       title="Power and solid colour"
       actions={
         <>
-          <button disabled={!d} onClick={() => d && act.run('On', () => sendBuilt(d, () => [{ data: power(true), delayMs: 50 }], { replace: true }))}>
+          <button disabled={!d} onClick={() => d && act.run('On', () => forStars((x) => sendBuilt(x, () => [{ data: power(true), delayMs: 50 }], { replace: true })))}>
             On
           </button>
-          <button disabled={!d} onClick={() => d && act.run('Off', () => runAction(d, { type: 'off' }))}>
+          <button disabled={!d} onClick={() => d && act.run('Off', () => forStars((x) => runAction(x, { type: 'off' })))}>
             Off
           </button>
         </>
@@ -86,7 +86,7 @@ function Topper() {
   const act = useAction();
   const current = d?.state?.topper;
   const set = (m: TopperMode) =>
-    d && act.run('Star', () => sendBuilt(d, () => [{ data: topperMode(m), delayMs: 80 }], { replace: true }));
+    d && act.run('Star', () => forStars((x) => sendBuilt(x, () => [{ data: topperMode(m), delayMs: 80 }], { replace: true })));
   return (
     <Card title="Star on top">
       <div class="row wrap">
@@ -132,11 +132,11 @@ function BuiltIn() {
 
   const apply = (n: number, b = brightness, s = speed) => {
     setCurrent(n);
-    if (connected) act.run(`Effect ${n}`, () => runAction(d!, { type: 'builtin', scene: n, brightness: b, speed: s }));
+    if (connected) act.run(`Effect ${n}`, () => forStars((x) => runAction(x, { type: 'builtin', scene: n, brightness: b, speed: s })));
   };
   const changeSpeed = (v: number) => {
     setSpeed(v);
-    if (connected) act.run('Speed', () => sendBuilt(d!, () => [{ data: sceneSpeed(v), delayMs: 40 }], { replace: true }));
+    if (connected) act.run('Speed', () => forStars((x) => sendBuilt(x, () => [{ data: sceneSpeed(v), delayMs: 40 }], { replace: true })));
   };
   const step = (delta: number) => {
     const i = list.indexOf(current);
@@ -253,12 +253,11 @@ function CustomPattern() {
   const act = useAction();
   const frames = useMemo(() => generatePattern(spec, count, tree), [spec, count, tree]);
   // Only the strands are programmable; the star on top has its own warm/colour setting.
-  const toLight = (fs: Uint8Array[]) => (tree && d ? fs.map((f) => toStrandOrder(tree, f)) : fs);
   const lightFps = storedFps(storedSpeedFor(fps));
   const onLight = useStore(storedNow)[d?.name ?? '']?.id === 'designer';
   const changeSpeed = (v: number) => {
     setFps(v);
-    if (d && onLight) void setStoredSpeed(d, storedFps(storedSpeedFor(v)), brightness);
+    if (d && onLight) void forStars((x) => setStoredSpeed(x, storedFps(storedSpeedFor(v)), brightness)).catch(() => undefined);
   };
   const set = <K extends keyof PatternSpec>(k: K) => (v: PatternSpec[K]) => setSpec((s) => ({ ...s, [k]: v }));
   const usesSize = ['chase', 'stripes', 'rainbow', 'alternate', 'comet', 'fill', 'cascade', 'rise', 'starburst'].includes(spec.kind);
@@ -303,7 +302,7 @@ function CustomPattern() {
               class="primary"
               disabled={!d || act.busy}
               title="Sends the pattern to the light, which then plays it by itself"
-              onClick={() => act.run('Sending to the light', (progress) => storeOnLight(d!, 'designer', toLight(frames), lightFps, brightness, progress))}
+              onClick={() => act.run('Sending to the light', (progress) => forStars((x, first) => storeOnLight(x, 'designer', starFrames(x, frames, tree), lightFps, brightness, first ? progress : undefined)))}
             >
               ▶ Play on light
             </button>
@@ -316,7 +315,7 @@ function CustomPattern() {
             <input class="name" value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} />
             <button
               onClick={() => {
-                saveDesign({ name, kind: 'pattern', width: count, height: 1, fps, pattern: spec, frames: frames.map(encodeFrame) });
+                saveDesign({ name, kind: 'pattern', width: count, height: 1, fps, pattern: spec, tree, frames: frames.map(encodeFrame) });
                 setSaved('Saved');
                 setTimeout(() => setSaved(''), 1500);
               }}
@@ -334,9 +333,43 @@ function CustomPattern() {
   );
 }
 
+/** Chooses which star light the Stars tab controls when more than one is set up. */
+function StarPicker() {
+  useStore(devices);
+  useStore(deviceTick);
+  useStore(profiles);
+  const target = useStore(starTarget).name;
+  const lights = starLights();
+  if (lights.length < 2) return null;
+  const shape = (name: string) => {
+    const t = profileFor(name).tree;
+    return t ? `${t.strands} × ${t.perStrand}` : `${profileFor(name).ledCount} lights`;
+  };
+  const chosen = target === 'all' || !lights.some((l) => l.name === target) ? 'all' : target;
+  return (
+    <Card title="Which star light">
+      <div class="row wrap">
+        <button class={chosen === 'all' ? 'primary' : ''} onClick={() => starTarget.set({ name: 'all' })}>
+          ✨ All star lights
+        </button>
+        {lights.map((l) => (
+          <button class={chosen === l.name ? 'primary' : ''} onClick={() => starTarget.set({ name: l.name })}>
+            <span class={`dot ${l.status}`} /> {l.name.replace('Hello Fairy-', '')} · {shape(l.name)}
+          </button>
+        ))}
+      </div>
+      <p class="hint">
+        Everything on this tab goes to the chosen light{chosen === 'all' ? 's. Patterns are fitted to each light’s size, and previews show the first one.' : '.'} Set each
+        light’s strands and lights per strand in Settings.
+      </p>
+    </Card>
+  );
+}
+
 export function StarStudio() {
   return (
     <div class="studio">
+      <StarPicker />
       <SolidColour />
       <Topper />
       <StarExamples />

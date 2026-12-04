@@ -6,7 +6,7 @@ import { frame, fromHex } from '../protocol/frame';
 import { GRID_PRESETS, ledIndex } from '../protocol/layout';
 import { DEFAULT_TREE, TreeLayout, strandIndex, topperIndex, treeCount } from '../protocol/tree';
 import { WHITE } from '../protocol/colour';
-import { Role, profileFor, profiles, updateProfile, useStore } from '../store/store';
+import { Role, STAR_EFFECT_NAMES, profileFor, profiles, updateProfile, useStore } from '../store/store';
 import { Card, Select, Slider, Toggle, useAction } from './common';
 
 function DeviceSettings({ d }: { d: FairyDevice }) {
@@ -84,7 +84,9 @@ function DeviceSettings({ d }: { d: FairyDevice }) {
               ['curtain', 'Curtain (picture grid)'],
               ['star', 'Stars / string'],
             ]}
-            onChange={(v) => set({ role: v as Role })}
+            onChange={(v) =>
+              set(v === 'star' && !prof.tree ? { role: 'star', tree: { ...DEFAULT_TREE }, ledCount: treeCount(DEFAULT_TREE), maxScene: 8, sceneNames: { ...STAR_EFFECT_NAMES, ...prof.sceneNames } } : { role: v as Role })
+            }
           />
           <Select
             label="Packet size"

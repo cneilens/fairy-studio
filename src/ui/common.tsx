@@ -2,13 +2,14 @@ import { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { OFF, PALETTE, WHITE, byteToCss, MAX_HUE_BYTE } from '../protocol/colour';
 import { FairyDevice } from '../ble/device';
-import { deviceFor, deviceTick, devices } from '../ble/lights';
+import { deviceFor, deviceTick, devices, starTarget } from '../ble/lights';
 import { Role, useStore, profileFor } from '../store/store';
 import { TreeLayout, starOutline, treePositions } from '../protocol/tree';
 
 export function useDevice(role: Role): FairyDevice | undefined {
   useStore(devices);
   useStore(deviceTick);
+  useStore(starTarget);
   return deviceFor(role);
 }
 

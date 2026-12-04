@@ -6,7 +6,8 @@ import { asTree } from '../examples/star';
 import { Direction, power, storedFps, storedSpeedFor, uploadSeconds, uploadSequence } from '../protocol/commands';
 import { toLedOrder } from '../protocol/layout';
 import { DEFAULT_TREE, toStrandOrder, treeCount } from '../protocol/tree';
-import { playLive, sendBuilt, setStoredSpeed, storeOnLight, storedNow } from '../ble/lights';
+import { FairyDevice } from '../ble/device';
+import { forStars, playLive, sendBuilt, setStoredSpeed, storeOnLight, storedNow } from '../ble/lights';
 import { encodeFrame, profileFor, profiles, saveDesign, useStore } from '../store/store';
 import { editor, fitFrame, loadFrames } from './editor';
 import { Card, Preview, Slider, TreePreview, useAction, useDevice } from './common';
@@ -121,13 +122,19 @@ export function StarExamples(p: { onEdit?: () => void }) {
   const fpsOf = (fps: number) => storedFps(storedSpeedFor((fps * speed) / 100));
   const built = useMemo(() => STAR_EXAMPLES.map((e) => ({ ...e, built: e.frames(tree) })), [JSON.stringify(tree)]);
   // Only the strands are programmable; the star on top has its own warm/colour setting.
-  const toLight = (frames: Uint8Array[]) => (prof?.tree ? frames.map((f) => toStrandOrder(tree, f)) : frames);
+  /** Builds an example for one light's own shape, keeping only the strands. */
+  const framesFor = (x: FairyDevice, e: (typeof STAR_EXAMPLES)[number]) => {
+    const p = profileFor(x.name, x.info?.model);
+    const t = asTree(p.tree, p.ledCount);
+    const fr = e.frames(t);
+    return p.tree ? fr.map((f) => toStrandOrder(t, f)) : fr;
+  };
   const strandCount = prof?.tree ? tree.strands * tree.perStrand : treeCount(tree);
   const onLight = d ? playing[d.name]?.id : undefined;
   const changeSpeed = (v: number) => {
     setSpeed(v);
     const ex = built.find((e) => `example:${e.id}` === onLight);
-    if (d && ex?.animated) void setStoredSpeed(d, storedFps(storedSpeedFor((ex.fps * v) / 100)), brightness);
+    if (d && ex?.animated) void forStars((x) => setStoredSpeed(x, storedFps(storedSpeedFor((ex.fps * v) / 100)), brightness)).catch(() => undefined);
   };
   return (
     <Card title="Example star patterns">
@@ -150,14 +157,14 @@ export function StarExamples(p: { onEdit?: () => void }) {
                   class="small"
                   disabled={!d || act.busy}
                   title={`Sends it to the light, which then plays it by itself (about ${Math.ceil(uploadSeconds(e.built.length, strandCount))} s to send)`}
-                  onClick={() => act.run(`Sending “${e.name}” to the light`, (progress) => storeOnLight(d!, `example:${e.id}`, toLight(e.built), fpsOf(e.fps), brightness, progress))}
+                  onClick={() => act.run(`Sending “${e.name}” to the light`, (progress) => forStars((x, first) => storeOnLight(x, `example:${e.id}`, framesFor(x, e), fpsOf(e.fps), brightness, first ? progress : undefined)))}
                 >
                   ▶ Play
                 </button>
                 <button
                   class="small"
                   onClick={() => {
-                    saveDesign({ name: e.name, kind: 'pattern', width: treeCount(tree), height: 1, fps: fpsOf(e.fps), frames: e.built.map(encodeFrame) });
+                    saveDesign({ name: e.name, kind: 'pattern', width: treeCount(tree), height: 1, fps: fpsOf(e.fps), tree, frames: e.built.map(encodeFrame) });
                     setSaved(e.id);
                     setTimeout(() => setSaved(''), 1500);
                   }}
