@@ -166,40 +166,51 @@ class LivePlayer {
   async play(frames: Uint8Array[], fps: number, brightness: number, loop = true) {
     this.running = true;
     const d = this.d;
-    await d.send(enterLive(brightness), { replace: true });
-    const counts = packetsPerFrame(frames);
-    const worst = Math.max(...counts);
-    // enterLive starts with a blank canvas, so frame 1 only needs to send lit pixels.
-    let prev: Uint8Array | undefined = frames[0] ? new Uint8Array(frames[0].length).fill(OFF) : undefined;
-    let i = 0;
-    while (this.running && d.status === 'connected') {
-      const started = performance.now();
-      const next = frames[i];
-      const packets = livePixels(diff(prev, next), packetSize(d));
-      try {
-        await d.send(packets.map((data) => ({ data, delayMs: LIVE_PIXEL_DELAY_MS })));
-      } catch (e) {
-        if (e instanceof Cancelled) break;
-        throw e;
-      }
-      const took = performance.now() - started;
-      // Learn how fast this light really takes packets, ignoring tiny frames where timer noise dominates.
-      if (packets.length >= 8) {
-        const old = msPerPacket(d.name);
-        packetTiming.set((t) => ({ ...t, [d.name]: Math.round((old * 0.7 + (took / packets.length) * 0.3) * 10) / 10 }));
-      }
-      prev = next;
-      i++;
-      if (i >= frames.length) {
-        if (!loop || frames.length === 1) break;
-        i = 0;
-      }
-      // Hold every frame for the same time: the wanted speed, or the busiest frame's send time if that's longer.
-      const period = Math.max(1000 / fps, worst * msPerPacket(d.name));
-      const wait = period - (performance.now() - started);
-      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    // Keep the screen/tab awake while streaming so Chrome doesn't throttle timers mid-animation.
+    let wake: { release: () => Promise<void> } | undefined;
+    try {
+      wake = await (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request('screen');
+    } catch {
+      /* Wake Lock is optional and may be unavailable or denied */
     }
-    this.running = false;
+    try {
+      await d.send(enterLive(brightness), { replace: true });
+      const counts = packetsPerFrame(frames);
+      const worst = Math.max(...counts);
+      // enterLive starts with a blank canvas, so frame 1 only needs to send lit pixels.
+      let prev: Uint8Array | undefined = frames[0] ? new Uint8Array(frames[0].length).fill(OFF) : undefined;
+      let i = 0;
+      while (this.running && d.status === 'connected') {
+        const started = performance.now();
+        const next = frames[i];
+        const packets = livePixels(diff(prev, next), packetSize(d));
+        try {
+          await d.send(packets.map((data) => ({ data, delayMs: LIVE_PIXEL_DELAY_MS })));
+        } catch (e) {
+          if (e instanceof Cancelled) break;
+          throw e;
+        }
+        const took = performance.now() - started;
+        // Learn how fast this light really takes packets, ignoring tiny frames where timer noise dominates.
+        if (packets.length >= 8) {
+          const old = msPerPacket(d.name);
+          packetTiming.set((t) => ({ ...t, [d.name]: Math.round((old * 0.7 + (took / packets.length) * 0.3) * 10) / 10 }));
+        }
+        prev = next;
+        i++;
+        if (i >= frames.length) {
+          if (!loop || frames.length === 1) break;
+          i = 0;
+        }
+        // Hold every frame for the same time: the wanted speed, or the busiest frame's send time if that's longer.
+        const period = Math.max(1000 / fps, worst * msPerPacket(d.name));
+        const wait = period - (performance.now() - started);
+        if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      }
+    } finally {
+      this.running = false;
+      void wake?.release().catch(() => undefined);
+    }
   }
   stop() {
     this.running = false;

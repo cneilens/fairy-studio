@@ -7,7 +7,7 @@ import { DEFAULT_MAX_UPLOAD_FRAMES, power, storedFps, storedSpeedFor, uploadSeco
 import { toLedOrder } from '../protocol/layout';
 import { DEFAULT_TREE, toStrandOrder, treeCount } from '../protocol/tree';
 import { FairyDevice } from '../ble/device';
-import { forStars, playLive, setStoredSpeed, stopLive, storeOnLight, storedNow, uploadCurtain } from '../ble/lights';
+import { forStars, liveFps, packetTiming, playLive, setStoredSpeed, stopLive, storeOnLight, storedNow, uploadCurtain } from '../ble/lights';
 import { encodeFrame, profileFor, profiles, saveDesign, useStore } from '../store/store';
 import { editor, fitFrame, loadFrames } from './editor';
 import { Card, Preview, Slider, TreePreview, useAction, useDevice } from './common';
@@ -44,8 +44,10 @@ export function CurtainExamples(p: { openCurtain: () => void }) {
   const s = useStore(editor);
   const d = useDevice('curtain');
   useStore(profiles);
+  useStore(packetTiming);
   const [theme, setTheme] = useState<Filter>('christmas');
   const [kind, setKind] = useState('all');
+  const [delivery, setDelivery] = useState<'all' | 'upload' | 'live'>('all');
   const act = useAction();
   const built = useMemo(
     () => CURTAIN_EXAMPLES.map((e) => ({ ...e, built: e.frames().map((f) => fitFrame(f, ART_W, ART_H, s.width, s.height)) })),
@@ -79,40 +81,71 @@ export function CurtainExamples(p: { openCurtain: () => void }) {
       }
     >
       <ThemeFilter value={theme} onChange={setTheme} kind={kind} setKind={setKind} />
+      <div class="row wrap">
+        {(
+          [
+            ['all', 'All playback'],
+            ['upload', `Uploadable (≤ ${maxFrames} frames)`],
+            ['live', `Live from Chrome only (> ${maxFrames} frames)`],
+          ] as const
+        ).map(([k, l]) => (
+          <button class={`small ${delivery === k ? 'primary' : ''}`} onClick={() => setDelivery(k)}>
+            {l}
+          </button>
+        ))}
+      </div>
       {act.view}
       <div class="library examples">
         {built
-          .filter((e) => matches(e, theme, kind))
-          .map((e) => (
-            <div class="design">
-              <Preview frames={e.built} width={s.width} height={s.height} fps={e.fps} />
-              <b>{e.name}</b>
-              <small>
-                {THEMES[e.theme]} · {e.animated ? `${e.built.length} frames` : 'still'}
-              </small>
-              <div class="row wrap">
-                <button
-                  class="small"
-                  onClick={() => {
-                    loadFrames(e.built, { fps: e.fps, name: e.name });
-                    p.openCurtain();
-                  }}
-                >
-                  Edit
-                </button>
-                <button class="small" disabled={!d || act.busy} onClick={() => send(e.built, e.fps, true)}>
-                  ▶ Play
-                </button>
-                <button class="small" disabled={!d || act.busy} title="Store on the curtain" onClick={() => send(e.built, e.fps, false)}>
-                  ⬆ Upload
-                </button>
+          .filter((e) => {
+            if (!matches(e, theme, kind)) return false;
+            const liveOnly = e.animated && e.built.length > maxFrames;
+            if (delivery === 'upload' && liveOnly) return false;
+            if (delivery === 'live' && !liveOnly) return false;
+            return true;
+          })
+          .map((e) => {
+            const liveOnly = e.animated && e.built.length > maxFrames;
+            const streamFps = e.animated ? liveFps(e.built, e.fps, d?.name) : e.fps;
+            return (
+              <div class="design">
+                <Preview frames={e.built} width={s.width} height={s.height} fps={liveOnly ? streamFps : e.fps} />
+                <b>{e.name}</b>
+                <small>
+                  {THEMES[e.theme]} ·{' '}
+                  {e.animated ? `${e.built.length} frames · ~${streamFps.toFixed(1)}/s${liveOnly ? ' · live only' : ''}` : 'still'}
+                </small>
+                <div class="row wrap">
+                  <button
+                    class="small"
+                    onClick={() => {
+                      loadFrames(e.built, { fps: e.fps, name: e.name });
+                      p.openCurtain();
+                    }}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    class="small"
+                    disabled={!d || act.busy}
+                    title={liveOnly ? 'Long animation: streams live from Chrome while this tab stays open' : 'Stream live from Chrome'}
+                    onClick={() => send(e.built, e.fps, true)}
+                  >
+                    {liveOnly ? '▶ Play live' : '▶ Play'}
+                  </button>
+                  {!liveOnly && (
+                    <button class="small" disabled={!d || act.busy} title="Store on the curtain" onClick={() => send(e.built, e.fps, false)}>
+                      ⬆ Upload
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
       </div>
       <p class="hint">
-        <b>⬆ Upload</b> stores up to {maxFrames} frames on the curtain (longer animations are evenly sampled to fit; test and change the limit in Settings).{' '}
-        <b>▶ Play</b> streams all frames from this tab.
+        Designs up to {maxFrames} frames can be <b>⬆ Uploaded</b> to the curtain (adjust the limit in Settings after testing). Longer animations are{' '}
+        <b>live only</b>: Chrome streams them over Bluetooth and keeps the screen awake while playing.
       </p>
     </Card>
   );

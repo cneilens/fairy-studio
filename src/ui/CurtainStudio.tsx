@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { OFF } from '../protocol/colour';
 import { DEFAULT_MAX_UPLOAD_FRAMES, Direction, diff, enterLive, livePixels, power } from '../protocol/commands';
 import { toLedOrder } from '../protocol/layout';
-import { packetSize, playLive, stopLive, uploadCurtain } from '../ble/lights';
+import { liveFps, packetSize, packetTiming, playLive, stopLive, uploadCurtain } from '../ble/lights';
 import { FairyDevice } from '../ble/device';
 import { encodeFrame, profileFor, profiles, saveDesign, useStore } from '../store/store';
 import {
@@ -194,6 +194,7 @@ function SendPanel() {
   const d = useDevice('curtain');
   const s = useStore(editor);
   useStore(profiles);
+  useStore(packetTiming);
   const prof = d ? profileFor(d.name) : undefined;
   const [brightness, setBrightness] = useState(prof?.brightness ?? 80);
   const [speed, setSpeed] = useState(50);
@@ -209,6 +210,7 @@ function SendPanel() {
   const still = s.frames.length === 1;
   const maxFrames = prof?.maxUploadFrames ?? DEFAULT_MAX_UPLOAD_FRAMES;
   const willFit = s.frames.length > maxFrames;
+  const streamFps = still ? s.fps : liveFps(s.frames, s.fps, d?.name);
   return (
     <Card title="Send to curtain">
       {!d && <NotConnected role="curtain" />}
@@ -232,7 +234,7 @@ function SendPanel() {
       )}
       <div class="row wrap">
         <button
-          class="primary"
+          class={willFit ? '' : 'primary'}
           disabled={act.busy}
           title="Stores the design on the curtain so it keeps playing after you disconnect"
           onClick={() =>
@@ -242,11 +244,12 @@ function SendPanel() {
             })
           }
         >
-          ⬆ Upload to curtain
+          {willFit ? `⬆ Upload (${maxFrames} frames)` : '⬆ Upload to curtain'}
         </button>
         <button
+          class={willFit ? 'primary' : ''}
           disabled={act.busy}
-          title={`Streams from this device at ${s.fps} fps; any number of frames; stops when you disconnect`}
+          title={`Streams from this device at ~${streamFps.toFixed(1)} fps; any number of frames; stops when you disconnect`}
           onClick={() =>
             act.run('Streaming', async () => {
               const { d, frames } = ready();
@@ -263,8 +266,9 @@ function SendPanel() {
       </div>
       {act.view}
       <p class="hint">
-        Upload keeps it on the light (up to {maxFrames} frames; change in Settings). Play live streams all frames at your chosen speed while this tab stays open.
-        {willFit && ` This animation has ${s.frames.length} frames, so Upload will evenly sample ${maxFrames} of them.`}
+        Upload keeps it on the light (up to {maxFrames} frames; change in Settings). Play live streams all frames (~{streamFps.toFixed(1)}/s over Bluetooth) while this tab stays
+        open.
+        {willFit && ` This animation has ${s.frames.length} frames, so Play live is recommended (Upload will sample ${maxFrames} frames).`}
       </p>
     </Card>
   );
