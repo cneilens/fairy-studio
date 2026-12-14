@@ -26,13 +26,14 @@ export function useAction() {
       setState({ busy: false, msg: (e as Error).message, error: true });
     }
   };
+  const fail = (msg: string) => setState({ busy: false, msg, error: true });
   const view = state.msg ? (
     <span class={`status ${state.error ? 'error' : ''}`}>
       {state.msg}
       {state.busy && state.progress !== undefined && state.progress > 0 ? ` ${Math.round(state.progress * 100)}%` : ''}
     </span>
   ) : null;
-  return { run, busy: state.busy, view };
+  return { run, fail, busy: state.busy, view };
 }
 
 export function Slider(p: { label: string; value: number; min: number; max: number; step?: number; onInput: (v: number) => void; suffix?: string }) {

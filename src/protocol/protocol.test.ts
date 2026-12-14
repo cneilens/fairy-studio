@@ -3,7 +3,10 @@ import { fromHex, frame, parseDeviceInfo, parseFrames, toHex } from './frame';
 import {
   Direction,
   PicKind,
+  SMALL_PACKET,
+  SMALL_PACKET_DELAY_MS,
   diff,
+  fitFrames,
   ledsPerPacket,
   livePixels,
   parseStatus,
@@ -68,6 +71,14 @@ describe('star on top', () => {
       uploadSequence(f, { speed: 50, direction: Direction.Static, brightness: 100, ...o }).filter((s) => s.data[1] === 0xd0).map((s) => s.data[6]);
     expect(kinds({})).toEqual([6, 3, 0, 4, 1]);
     expect(kinds({ hueModeStep: false })).toEqual([3, 0, 4, 1]);
+  });
+  it('fits long animations to a frame limit and paces 20-byte uploads', () => {
+    expect(fitFrames([0, 1, 2, 3], 5)).toEqual([0, 1, 2, 3]);
+    expect(fitFrames([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 5)).toEqual([0, 2, 4, 6, 8]);
+    expect(fitFrames([0, 1, 2], 1)).toEqual([0]);
+    const steps = uploadSequence([new Uint8Array(10).fill(0)], { speed: 50, direction: Direction.Static, brightness: 100, maxPacket: SMALL_PACKET });
+    const pixelDelays = steps.filter((s) => s.data[1] === 0xda).map((s) => s.delayMs);
+    expect(pixelDelays).toEqual([SMALL_PACKET_DELAY_MS, SMALL_PACKET_DELAY_MS]);
   });
   it('sets and reads the topper mode', () => {
     expect(toHex(topperMode('off'))).toBe(toHex(frame(0xa5, [2])));

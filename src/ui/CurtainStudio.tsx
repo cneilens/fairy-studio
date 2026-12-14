@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { OFF } from '../protocol/colour';
-import { Direction, diff, enterLive, livePixels, power, uploadSequence } from '../protocol/commands';
+import { DEFAULT_MAX_UPLOAD_FRAMES, Direction, diff, enterLive, livePixels, power } from '../protocol/commands';
 import { toLedOrder } from '../protocol/layout';
-import { packetSize, playLive, sendBuilt, stopLive } from '../ble/lights';
+import { packetSize, playLive, stopLive, uploadCurtain } from '../ble/lights';
 import { FairyDevice } from '../ble/device';
 import { encodeFrame, profileFor, profiles, saveDesign, useStore } from '../store/store';
 import {
@@ -207,6 +207,8 @@ function SendPanel() {
     return { d, frames: s.frames.map((f) => toLedOrder(l, f)) };
   };
   const still = s.frames.length === 1;
+  const maxFrames = prof?.maxUploadFrames ?? DEFAULT_MAX_UPLOAD_FRAMES;
+  const willFit = s.frames.length > maxFrames;
   return (
     <Card title="Send to curtain">
       {!d && <NotConnected role="curtain" />}
@@ -234,13 +236,9 @@ function SendPanel() {
           disabled={act.busy}
           title="Stores the design on the curtain so it keeps playing after you disconnect"
           onClick={() =>
-            act.run('Uploading', async (progress) => {
+            act.run(willFit ? `Uploading (${s.frames.length} → ${maxFrames} frames)` : 'Uploading', async (progress) => {
               const { d, frames } = ready();
-              await sendBuilt(
-                d,
-                (max) => [{ data: power(true), delayMs: 80 }, ...uploadSequence(frames, { speed, direction, brightness, maxPacket: max })],
-                { replace: true, onProgress: progress },
-              );
+              await uploadCurtain(d, frames, { speed, direction, brightness, onProgress: progress });
             })
           }
         >
@@ -253,7 +251,7 @@ function SendPanel() {
             act.run('Streaming', async () => {
               const { d, frames } = ready();
               await d.send([{ data: power(true), delayMs: 80 }], { replace: true });
-              void playLive(d, frames, s.fps, brightness);
+              void playLive(d, frames, s.fps, brightness, true, (e) => act.fail(e.message));
             })
           }
         >
@@ -265,8 +263,8 @@ function SendPanel() {
       </div>
       {act.view}
       <p class="hint">
-        Upload keeps it on the light. Play live has no frame limit and plays at your chosen speed, but needs this tab open.
-        {s.frames.length > 5 && ' Long animations may not all fit on the light; Play live has no limit.'}
+        Upload keeps it on the light (up to {maxFrames} frames; change in Settings). Play live streams all frames at your chosen speed while this tab stays open.
+        {willFit && ` This animation has ${s.frames.length} frames, so Upload will evenly sample ${maxFrames} of them.`}
       </p>
     </Card>
   );

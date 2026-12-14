@@ -3,11 +3,11 @@ import { CURTAIN_EXAMPLES, THEMES, Theme } from '../examples';
 import { ART_W, ART_H } from '../examples/curtain';
 import { STAR_EXAMPLES } from '../examples';
 import { asTree } from '../examples/star';
-import { Direction, power, storedFps, storedSpeedFor, uploadSeconds, uploadSequence } from '../protocol/commands';
+import { DEFAULT_MAX_UPLOAD_FRAMES, power, storedFps, storedSpeedFor, uploadSeconds } from '../protocol/commands';
 import { toLedOrder } from '../protocol/layout';
 import { DEFAULT_TREE, toStrandOrder, treeCount } from '../protocol/tree';
 import { FairyDevice } from '../ble/device';
-import { forStars, playLive, sendBuilt, setStoredSpeed, storeOnLight, storedNow } from '../ble/lights';
+import { forStars, playLive, setStoredSpeed, stopLive, storeOnLight, storedNow, uploadCurtain } from '../ble/lights';
 import { encodeFrame, profileFor, profiles, saveDesign, useStore } from '../store/store';
 import { editor, fitFrame, loadFrames } from './editor';
 import { Card, Preview, Slider, TreePreview, useAction, useDevice } from './common';
@@ -51,24 +51,33 @@ export function CurtainExamples(p: { openCurtain: () => void }) {
     () => CURTAIN_EXAMPLES.map((e) => ({ ...e, built: e.frames().map((f) => fitFrame(f, ART_W, ART_H, s.width, s.height)) })),
     [s.width, s.height],
   );
-  const send = (frames: Uint8Array[], fps: number, live: boolean) =>
-    act.run(live ? 'Playing' : 'Uploading', async (progress) => {
+  const maxFrames = d ? (profileFor(d.name, d.info?.model).maxUploadFrames ?? DEFAULT_MAX_UPLOAD_FRAMES) : DEFAULT_MAX_UPLOAD_FRAMES;
+  const send = (frames: Uint8Array[], fps: number, live: boolean) => {
+    const fitted = !live && frames.length > maxFrames;
+    const label = live ? 'Playing' : fitted ? `Uploading (${frames.length} → ${maxFrames} frames)` : 'Uploading';
+    return act.run(label, async (progress) => {
       if (!d || d.status !== 'connected') throw new Error('Connect the curtain first');
       const l = profileFor(d.name).layout;
       const led = frames.map((f) => toLedOrder(l, fitFrame(f, s.width, s.height, l.width, l.height)));
       if (live) {
         await d.send([{ data: power(true), delayMs: 80 }], { replace: true });
-        void playLive(d, led, fps, profileFor(d.name).brightness);
+        void playLive(d, led, fps, profileFor(d.name).brightness, true, (e) => act.fail(e.message));
       } else {
-        await sendBuilt(
-          d,
-          (max) => [{ data: power(true), delayMs: 80 }, ...uploadSequence(led, { speed: Math.min(100, fps * 12), direction: Direction.Static, brightness: 100, maxPacket: max })],
-          { replace: true, onProgress: progress },
-        );
+        await uploadCurtain(d, led, { fps, brightness: profileFor(d.name).brightness, onProgress: progress });
       }
     });
+  };
   return (
-    <Card title="Example curtain designs">
+    <Card
+      title="Example curtain designs"
+      actions={
+        d && (
+          <button class="small" onClick={() => (stopLive(d), d.cancel())}>
+            ■ Stop
+          </button>
+        )
+      }
+    >
       <ThemeFilter value={theme} onChange={setTheme} kind={kind} setKind={setKind} />
       {act.view}
       <div class="library examples">
@@ -101,7 +110,10 @@ export function CurtainExamples(p: { openCurtain: () => void }) {
             </div>
           ))}
       </div>
-      <p class="hint">Uploading an animation stores every frame on the curtain and can take a while; Play streams it from here instantly.</p>
+      <p class="hint">
+        <b>⬆ Upload</b> stores up to {maxFrames} frames on the curtain (longer animations are evenly sampled to fit; test and change the limit in Settings).{' '}
+        <b>▶ Play</b> streams all frames from this tab.
+      </p>
     </Card>
   );
 }

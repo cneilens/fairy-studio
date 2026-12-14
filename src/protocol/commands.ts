@@ -162,7 +162,7 @@ export function uploadSequence(frames: ArrayLike<number>[], o: UploadOptions): S
   const { speed, direction, brightness } = o;
   const maxPacket = o.maxPacket ?? LARGE_PACKET;
   const still = frames.length === 1;
-  const pixelDelay = o.pixelDelayMs ?? (maxPacket <= SMALL_PACKET ? 25 : 50);
+  const pixelDelay = o.pixelDelayMs ?? (maxPacket <= SMALL_PACKET ? SMALL_PACKET_DELAY_MS : 50);
   const out: Step[] = o.hueModeStep === false ? [] : [step(picParam(still ? direction : 0, brightness, speed, PicKind.HueMode), 100)];
   out.push(step(picParam(0, brightness, speed, still ? PicKind.NewStatic : PicKind.NewAnimation), 100));
   if (!still) out.push(step(frameState(1, FrameState.New), 100));
@@ -190,8 +190,20 @@ export const runStored = (speed: number, brightness: number): Step[] => [step(pi
 /** Rough upload time, from the per-packet and per-frame delays in uploadSequence with 20-byte packets. */
 export const uploadSeconds = (frames: number, leds: number, pixelDelayMs = STAR_PIXEL_DELAY_MS) =>
   (frames * (Math.ceil(leds / ledsPerPacket(SMALL_PACKET, true)) * pixelDelayMs + 200) + 700) / 1000;
-/** Owner saw unlit and half-lit strands at 25 ms between packets: the light was dropping some. */
-export const STAR_PIXEL_DELAY_MS = 60;
+/** Gap between 20-byte `da` upload packets; 25 ms caused controllers to silently drop packets. */
+export const SMALL_PACKET_DELAY_MS = 60;
+export const STAR_PIXEL_DELAY_MS = SMALL_PACKET_DELAY_MS;
+/** Gap between 20-byte live `d1` packets so streaming does not overrun the controller's BLE buffer. */
+export const LIVE_PIXEL_DELAY_MS = 25;
+/** The vendor app's DIY animation editor stops at 5 frames; curtains can raise this in Settings after testing. */
+export const DEFAULT_MAX_UPLOAD_FRAMES = 5;
+
+/** Evenly samples an animation down to at most `max` frames so it fits in controller memory. */
+export function fitFrames<T>(frames: T[], max: number): T[] {
+  const limit = Math.max(1, Math.floor(max));
+  if (frames.length <= limit) return frames;
+  return Array.from({ length: limit }, (_, i) => frames[Math.floor((i * frames.length) / limit)]);
+}
 
 /** Puts the controller into live drawing mode (blank canvas, pixels show as soon as they arrive). */
 export function enterLive(brightness = 100): Step[] {

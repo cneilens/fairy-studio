@@ -58,6 +58,8 @@ export interface Profile {
   tree?: TreeLayout;
   /** How many built-in effects to offer; the lights don't report this. */
   maxScene: number;
+  /** Maximum animation frames to upload to a curtain (vendor app stops at 5; test in Settings to raise). */
+  maxUploadFrames?: number;
   sceneNames: Record<number, string>;
   favourites: number[];
   packet: 'auto' | 'small' | 'large';
@@ -95,6 +97,7 @@ export function defaultProfile(name: string, model?: string): Profile {
     ledCount: role === 'star' ? treeCount(DEFAULT_TREE) : 400,
     tree: role === 'star' ? { ...DEFAULT_TREE } : undefined,
     maxScene: role === 'star' ? 8 : 30,
+    maxUploadFrames: role === 'curtain' ? 5 : undefined,
     sceneNames: role === 'star' ? { ...STAR_EFFECT_NAMES } : {},
     favourites: [],
     packet: 'auto',

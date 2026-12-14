@@ -1,12 +1,16 @@
 import { Cancelled, FairyDevice } from './device';
 import { Store, Role, LightAction, profileFor, profiles, updateProfile, library, decodeFrame, Design, guessRole } from '../store/store';
+import { OFF } from '../protocol/colour';
 import {
+  DEFAULT_MAX_UPLOAD_FRAMES,
   Direction,
   LARGE_PACKET,
+  LIVE_PIXEL_DELAY_MS,
   SMALL_PACKET,
   Step,
   diff,
   enterLive,
+  fitFrames,
   livePixels,
   power,
   runStored,
@@ -129,8 +133,8 @@ export async function sendBuilt(
 /** Streams frames from the app with `d1` updates, sending only pixels that change. */
 /** Measured time to send one live-pixel packet, per light. Saved so previews know before the first play. */
 export const packetTiming = new Store<Record<string, number>>({}, 'fairy.packetMs');
-/** Assumed until a light has been timed: Chrome's Bluetooth queue manages roughly one 20-byte write per 15 ms. */
-export const DEFAULT_PACKET_MS = 15;
+/** Assumed until a light has been timed: paced at LIVE_PIXEL_DELAY_MS per 20-byte write so the controller keeps up. */
+export const DEFAULT_PACKET_MS = LIVE_PIXEL_DELAY_MS;
 
 const msPerPacket = (name?: string) => (name && packetTiming.get()[name]) || DEFAULT_PACKET_MS;
 const LEDS_PER_LIVE_PACKET = Math.floor((SMALL_PACKET - 4) / 3);
@@ -165,14 +169,15 @@ class LivePlayer {
     await d.send(enterLive(brightness), { replace: true });
     const counts = packetsPerFrame(frames);
     const worst = Math.max(...counts);
-    let prev: Uint8Array | undefined;
+    // enterLive starts with a blank canvas, so frame 1 only needs to send lit pixels.
+    let prev: Uint8Array | undefined = frames[0] ? new Uint8Array(frames[0].length).fill(OFF) : undefined;
     let i = 0;
     while (this.running && d.status === 'connected') {
       const started = performance.now();
       const next = frames[i];
       const packets = livePixels(diff(prev, next), packetSize(d));
       try {
-        await d.send(packets.map((data) => ({ data, delayMs: 0 })));
+        await d.send(packets.map((data) => ({ data, delayMs: LIVE_PIXEL_DELAY_MS })));
       } catch (e) {
         if (e instanceof Cancelled) break;
         throw e;
@@ -208,12 +213,58 @@ export function stopLive(d: FairyDevice) {
   players.delete(d);
 }
 
-export function playLive(d: FairyDevice, frames: Uint8Array[], fps: number, brightness: number, loop = true) {
+export function playLive(
+  d: FairyDevice,
+  frames: Uint8Array[],
+  fps: number,
+  brightness: number,
+  loop = true,
+  onError?: (err: Error) => void,
+) {
   stopLive(d);
   d.cancel();
   const p = new LivePlayer(d);
   players.set(d, p);
-  return p.play(frames, fps, brightness, loop);
+  const done = p.play(frames, fps, brightness, loop);
+  if (onError) done.catch((e) => onError(e instanceof Error ? e : new Error(String(e))));
+  return done;
+}
+
+/**
+ * Stores a picture or animation on a curtain, checking it responds first and fitting long animations
+ * to the curtain's configured `maxUploadFrames` limit so it does not overflow controller memory.
+ */
+export async function uploadCurtain(
+  d: FairyDevice,
+  frames: Uint8Array[],
+  opts: {
+    speed?: number;
+    fps?: number;
+    direction?: Direction;
+    brightness: number;
+    maxFrames?: number;
+    onProgress?: (done: number, total: number) => void;
+  },
+) {
+  stopLive(d);
+  await d.requestInfo(2500).catch(() => {
+    throw new Error("The curtain isn't answering. Move the computer closer or reconnect it in Settings.");
+  });
+  const limit = opts.maxFrames ?? profileFor(d.name, d.info?.model).maxUploadFrames ?? DEFAULT_MAX_UPLOAD_FRAMES;
+  const fitted = fitFrames(frames, limit);
+  // If we sampled down frames, scale fps proportionally so the loop takes the same real-world time.
+  const speed =
+    opts.speed ??
+    (fitted.length === 1 ? 50 : storedSpeedFor(Math.max(0.25, (opts.fps ?? 4) * (fitted.length / frames.length))));
+  await sendBuilt(
+    d,
+    (max) => [
+      { data: power(true), delayMs: 80 },
+      ...uploadSequence(fitted, { speed, direction: opts.direction ?? Direction.Static, brightness: opts.brightness, maxPacket: max }),
+    ],
+    { replace: true, onProgress: opts.onProgress },
+  );
+  return { sent: fitted.length, original: frames.length };
 }
 
 /** What each light is playing from its own memory, so speed sliders can retune it without another upload. */
@@ -307,14 +358,8 @@ export async function runAction(d: FairyDevice, a: LightAction) {
         void playLive(d, frames, design.fps, a.brightness);
         return;
       }
-      return sendBuilt(
-        d,
-        (max) => [
-          { data: power(true), delayMs: 80 },
-          ...uploadSequence(frames, { speed: a.speed, direction: a.direction, brightness: a.brightness, maxPacket: max }),
-        ],
-        { replace: true },
-      );
+      await uploadCurtain(d, frames, { speed: a.speed, direction: a.direction, brightness: a.brightness });
+      return;
     }
   }
 }

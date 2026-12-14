@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { FairyDevice } from '../ble/device';
-import { devices, deviceTick, removeDevice, stopLive } from '../ble/lights';
-import { enterLive, livePixels, power } from '../protocol/commands';
+import { devices, deviceTick, removeDevice, stopLive, uploadCurtain } from '../ble/lights';
+import { DEFAULT_MAX_UPLOAD_FRAMES, enterLive, livePixels, power, storedSpeedFor } from '../protocol/commands';
 import { frame, fromHex } from '../protocol/frame';
 import { GRID_PRESETS, ledIndex } from '../protocol/layout';
 import { DEFAULT_TREE, TreeLayout, strandIndex, topperIndex, treeCount } from '../protocol/tree';
@@ -16,6 +16,7 @@ function DeviceSettings({ d }: { d: FairyDevice }) {
   const set = (patch: Partial<typeof prof>) => updateProfile(d.name, patch);
   const setLayout = (patch: Partial<typeof l>) => set({ layout: { ...l, ...patch } });
   const act = useAction();
+  const [testFrames, setTestFrames] = useState(8);
   const preset = GRID_PRESETS.find((g) => g.width === l.width && g.height === l.height);
 
   const setTree = (patch: Partial<TreeLayout>) => {
@@ -54,6 +55,14 @@ function DeviceSettings({ d }: { d: FairyDevice }) {
       await d.send([{ data: power(true), delayMs: 80 }, ...enterLive(), ...livePixels([...corners, ...arrow], 20).map((data) => ({ data, delayMs: 20 }))], {
         replace: true,
       });
+    });
+
+  const frameLimitTest = () =>
+    act.run(`Testing ${testFrames} frames`, (progress) => {
+      const n = l.width * l.height;
+      const palette = [0, 60, 120, 30, 90, 150];
+      const frames = Array.from({ length: testFrames }, (_, i) => new Uint8Array(n).fill(i === testFrames - 1 ? WHITE : palette[i % palette.length]));
+      return uploadCurtain(d, frames, { speed: storedSpeedFor(1), brightness: 80, maxFrames: testFrames, onProgress: progress });
     });
   return (
     <Card
@@ -139,6 +148,29 @@ function DeviceSettings({ d }: { d: FairyDevice }) {
             <p class="hint">
               Expect red top-left, yellow-green top-right, blue bottom-left, white bottom-right and an orange diagonal from the top-left. If not, change the settings above and test
               again.
+            </p>
+            <div class="row wrap">
+              <label class="field">
+                <span>Max frames to upload</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={50}
+                  value={prof.maxUploadFrames ?? DEFAULT_MAX_UPLOAD_FRAMES}
+                  onChange={(e) => set({ maxUploadFrames: Math.max(1, Number((e.target as HTMLInputElement).value) || DEFAULT_MAX_UPLOAD_FRAMES) })}
+                />
+              </label>
+              <label class="field">
+                <span>Test frame count</span>
+                <input type="number" min={2} max={30} value={testFrames} onChange={(e) => setTestFrames(Math.max(2, Number((e.target as HTMLInputElement).value) || 2))} />
+              </label>
+              <button disabled={d.status !== 'connected' || act.busy} onClick={frameLimitTest}>
+                Test {testFrames} frames
+              </button>
+            </div>
+            <p class="hint">
+              The Hello Fairy app stops at 5 frames. Use Test to upload {testFrames} solid colours ending in white (~1 s each). If white appears with no blank or mixed frames,
+              you can raise Max frames to upload.
             </p>
           </div>
         ) : (
