@@ -413,6 +413,58 @@ const GINGERBREAD = [
   '.....OOO.....OOO....',
 ];
 
+const GINGERBREAD_DANCE_POSES = [
+  // Neutral standing pose (arms out)
+  GINGERBREAD,
+  // Left arm up, right arm down, right leg kicked out
+  [
+    '.......OOOOOO.......',
+    '......OOOOOOOO......',
+    '..OO..OWOOOOWO......',
+    '.OWWO.OOOOOOOO......',
+    '..OOO.OWOOOOWO......',
+    '...OO..OWWWWO.......',
+    '....OOOOOOOOOOO.....',
+    '.....OOOOOOOOOOOO...',
+    '......OOOROOOOOOWO..',
+    '......OOOOOOOOOOWO..',
+    '......OOOGOOOO..OO..',
+    '......OOOOOOOO......',
+    '......OOOROOOO......',
+    '.....OOOOOOOOOO.....',
+    '.....OOOO..OOOOO....',
+    '....OOOO....OOOOO...',
+    '....WOWO.....OWOW...',
+    '....OOO.......OOO...',
+  ],
+  // Right arm up, left arm down, left leg kicked out
+  [
+    '.......OOOOOO.......',
+    '......OOOOOOOO......',
+    '......OWOOOOWO..OO..',
+    '......OOOOOOOO.OWWO.',
+    '......OWOOOOWO.OOO..',
+    '.......OWWWWO..OO...',
+    '.....OOOOOOOOOOO....',
+    '...OOOOOOOOOOOO.....',
+    '..OWOOOOOOROOO......',
+    '..OWOOOOOOOOOO......',
+    '..OO..OOOOGOOO......',
+    '......OOOOOOOO......',
+    '......OOOOROOO......',
+    '.....OOOOOOOOOO.....',
+    '....OOOOO..OOOO.....',
+    '...OOOOO....OOOO....',
+    '...WOWO.....OWOW....',
+    '...OOO.......OOO....',
+  ],
+];
+
+function gingerbreadDancing(f: number, fr: Uint8Array) {
+  const pose = [0, 1, 0, 2][f % 4];
+  put(fr, GINGERBREAD_DANCE_POSES[pose], 0, pose ? 0 : 1);
+}
+
 const PUDDING = [
   '.......G.RR.G.......',
   '......GGGRRGGG......',
@@ -840,6 +892,7 @@ export const EXTRA_CHRISTMAS: CurtainExample[] = [
   { id: 'c-xmas-x-rudolph-nose', theme: 'christmas', name: "Rudolph's glowing nose", animated: true, fps: 3, frames: () => anim(16, rudolph) },
   { id: 'c-xmas-x-reindeer-fly', theme: 'christmas', name: 'Flying reindeer', animated: true, fps: 6, frames: () => anim(36, reindeerFlying) },
   { id: 'c-xmas-x-elf-dance', theme: 'christmas', name: 'Dancing elf', animated: true, fps: 4, frames: () => anim(4, elfDancing) },
+  { id: 'c-xmas-x-gingerbread-dance', theme: 'christmas', name: 'Dancing gingerbread man', animated: true, fps: 4, frames: () => anim(4, gingerbreadDancing) },
   { id: 'c-xmas-x-bells-ring', theme: 'christmas', name: 'Bells ringing', animated: true, fps: 6, frames: () => anim(16, bellsRinging) },
   { id: 'c-xmas-x-star', theme: 'christmas', name: 'Star over Bethlehem', animated: true, fps: 3, frames: () => anim(12, starOfBethlehem) },
   { id: 'c-xmas-x-lights', theme: 'christmas', name: 'Chasing Christmas lights', animated: true, fps: 5, frames: () => anim(12, lightsChase) },
