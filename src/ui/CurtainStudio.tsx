@@ -246,20 +246,22 @@ function SendPanel() {
         >
           {willFit ? `⬆ Upload (${maxFrames} frames)` : '⬆ Upload to curtain'}
         </button>
-        <button
-          class={willFit ? 'primary' : ''}
-          disabled={act.busy}
-          title={`Streams from this device at ~${streamFps.toFixed(1)} fps; any number of frames; stops when you disconnect`}
-          onClick={() =>
-            act.run('Streaming', async () => {
-              const { d, frames } = ready();
-              await d.send([{ data: power(true), delayMs: 80 }], { replace: true });
-              void playLive(d, frames, s.fps, brightness, true, (e) => act.fail(e.message));
-            })
-          }
-        >
-          ▶ Play live
-        </button>
+        {!still && (
+          <button
+            class={willFit ? 'primary' : ''}
+            disabled={act.busy}
+            title={`Streams from this device at ~${streamFps.toFixed(1)} fps; any number of frames; stops when you disconnect`}
+            onClick={() =>
+              act.run('Streaming', async () => {
+                const { d, frames } = ready();
+                await d.send([{ data: power(true), delayMs: 80 }], { replace: true });
+                void playLive(d, frames, s.fps, brightness, true, (e) => act.fail(e.message));
+              })
+            }
+          >
+            ▶ Play live
+          </button>
+        )}
         <button disabled={!d} onClick={() => d && (stopLive(d), d.cancel())}>
           ■ Stop
         </button>

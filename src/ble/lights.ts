@@ -364,7 +364,7 @@ export async function runAction(d: FairyDevice, a: LightAction) {
       const frames = designFrames(design, d);
       // Star patterns always play from the light's memory: it keeps exact time, unlike streaming.
       if (design.kind === 'pattern') return storeOnLight(d, `design:${design.id}`, frames, design.fps, a.brightness);
-      if (a.play === 'live') {
+      if (a.play === 'live' && frames.length > 1) {
         await d.send([{ data: power(true), delayMs: 80 }], { replace: true });
         void playLive(d, frames, design.fps, a.brightness);
         return;

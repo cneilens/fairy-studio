@@ -55,13 +55,14 @@ export function CurtainExamples(p: { openCurtain: () => void }) {
   );
   const maxFrames = d ? (profileFor(d.name, d.info?.model).maxUploadFrames ?? DEFAULT_MAX_UPLOAD_FRAMES) : DEFAULT_MAX_UPLOAD_FRAMES;
   const send = (frames: Uint8Array[], fps: number, live: boolean) => {
-    const fitted = !live && frames.length > maxFrames;
-    const label = live ? 'Playing' : fitted ? `Uploading (${frames.length} → ${maxFrames} frames)` : 'Uploading';
+    const stream = live && frames.length > 1;
+    const fitted = !stream && frames.length > maxFrames;
+    const label = stream ? 'Playing' : fitted ? `Uploading (${frames.length} → ${maxFrames} frames)` : 'Uploading';
     return act.run(label, async (progress) => {
       if (!d || d.status !== 'connected') throw new Error('Connect the curtain first');
       const l = profileFor(d.name).layout;
       const led = frames.map((f) => toLedOrder(l, fitFrame(f, s.width, s.height, l.width, l.height)));
-      if (live) {
+      if (stream) {
         await d.send([{ data: power(true), delayMs: 80 }], { replace: true });
         void playLive(d, led, fps, profileFor(d.name).brightness, true, (e) => act.fail(e.message));
       } else {
@@ -125,14 +126,16 @@ export function CurtainExamples(p: { openCurtain: () => void }) {
                   >
                     Edit
                   </button>
-                  <button
-                    class="small"
-                    disabled={!d || act.busy}
-                    title={liveOnly ? 'Long animation: streams live from Chrome while this tab stays open' : 'Stream live from Chrome'}
-                    onClick={() => send(e.built, e.fps, true)}
-                  >
-                    {liveOnly ? '▶ Play live' : '▶ Play'}
-                  </button>
+                  {e.animated && (
+                    <button
+                      class="small"
+                      disabled={!d || act.busy}
+                      title={liveOnly ? 'Long animation: streams live from Chrome while this tab stays open' : 'Stream live from Chrome'}
+                      onClick={() => send(e.built, e.fps, true)}
+                    >
+                      {liveOnly ? '▶ Play live' : '▶ Play'}
+                    </button>
+                  )}
                   {!liveOnly && (
                     <button class="small" disabled={!d || act.busy} title="Store on the curtain" onClick={() => send(e.built, e.fps, false)}>
                       ⬆ Upload
