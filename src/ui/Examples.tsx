@@ -46,8 +46,7 @@ export function CurtainExamples(p: { openCurtain: () => void }) {
   useStore(profiles);
   useStore(packetTiming);
   const [theme, setTheme] = useState<Filter>('christmas');
-  const [kind, setKind] = useState('all');
-  const [delivery, setDelivery] = useState<'all' | 'upload' | 'live'>('all');
+  const [filter, setFilter] = useState<'all' | 'still' | 'store' | 'stream'>('all');
   const act = useAction();
   const built = useMemo(
     () => CURTAIN_EXAMPLES.map((e) => ({ ...e, built: e.frames().map((f) => fitFrame(f, ART_W, ART_H, s.width, s.height)) })),
@@ -81,16 +80,23 @@ export function CurtainExamples(p: { openCurtain: () => void }) {
         )
       }
     >
-      <ThemeFilter value={theme} onChange={setTheme} kind={kind} setKind={setKind} />
+      <div class="row wrap">
+        {(['all', ...Object.keys(THEMES)] as Filter[]).map((t) => (
+          <button class={`small ${theme === t ? 'primary' : ''}`} onClick={() => setTheme(t)}>
+            {t === 'all' ? 'All' : THEMES[t]}
+          </button>
+        ))}
+      </div>
       <div class="row wrap">
         {(
           [
-            ['all', 'All playback'],
-            ['upload', `Uploadable (≤ ${maxFrames} frames)`],
-            ['live', `Live from Chrome only (> ${maxFrames} frames)`],
+            ['all', 'All'],
+            ['still', 'Still'],
+            ['store', 'Animations (store on light)'],
+            ['stream', 'Animations (stream live)'],
           ] as const
         ).map(([k, l]) => (
-          <button class={`small ${delivery === k ? 'primary' : ''}`} onClick={() => setDelivery(k)}>
+          <button class={`small ${filter === k ? 'primary' : ''}`} onClick={() => setFilter(k)}>
             {l}
           </button>
         ))}
@@ -99,10 +105,11 @@ export function CurtainExamples(p: { openCurtain: () => void }) {
       <div class="library examples">
         {built
           .filter((e) => {
-            if (!matches(e, theme, kind)) return false;
+            if (theme !== 'all' && e.theme !== theme) return false;
             const liveOnly = e.animated && e.built.length > maxFrames;
-            if (delivery === 'upload' && liveOnly) return false;
-            if (delivery === 'live' && !liveOnly) return false;
+            if (filter === 'still') return !e.animated;
+            if (filter === 'store') return e.animated && !liveOnly;
+            if (filter === 'stream') return liveOnly;
             return true;
           })
           .map((e) => {
