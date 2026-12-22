@@ -1,6 +1,7 @@
 import { BASE_CURTAIN_EXAMPLES, CurtainExample, THEMES } from './curtain';
 import { MORE_CHRISTMAS, MORE_HALLOWEEN, MORE_NEWYEAR, MORE_THANKSGIVING } from './curtain-more';
 import { EXTRA_CHRISTMAS } from './christmas-extra';
+import { SHORT_CHRISTMAS } from './christmas-short';
 import { EXTRA_NEWYEAR } from './newyear-extra';
 import { EXTRA_HALLOWEEN } from './halloween-extra';
 import { EXTRA_THANKSGIVING } from './thanksgiving-extra';
@@ -14,6 +15,7 @@ const order = Object.keys(THEMES);
 export const CURTAIN_EXAMPLES: CurtainExample[] = [
   ...BASE_CURTAIN_EXAMPLES,
   ...MORE_CHRISTMAS,
+  ...SHORT_CHRISTMAS,
   ...EXTRA_CHRISTMAS,
   ...MORE_NEWYEAR,
   ...EXTRA_NEWYEAR,
