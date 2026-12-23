@@ -296,6 +296,8 @@ export async function storeOnLight(d: FairyDevice, id: string, frames: Uint8Arra
     d,
     (max) => [
       { data: power(true), delayMs: 80 },
+      // PBESL14 (8D1A) ignores D0 uploads while in solid colour mode; leave solid mode first.
+      { data: scene(1, brightness, 50, 'wide'), delayMs: 120 },
       ...uploadSequence(frames, { speed: still ? 50 : storedSpeedFor(fps), direction: Direction.Static, brightness, maxPacket: max, pixelDelayMs: STAR_PIXEL_DELAY_MS, hueModeStep: false }),
     ],
     { replace: true, onProgress },

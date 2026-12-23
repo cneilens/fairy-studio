@@ -142,3 +142,5 @@ On 4 December the 8D1A star light (PBESL14) stopped accepting uploads after its 
 
 The vendor app also sends `AA 20 03 00 01 00` and `AA 05 07 …` (probably a clock sync) right after connecting; neither is needed for uploads.
 
+**Solid colour mode blocks D0 uploads on PBESL14 (verified):** if `8D1A` is in solid colour mode (`mode = 1`), it silently ignores `D0`/`DA` uploads even without the kind 6 step. Sending a built-in scene command (`03 02 01 …`) first switches it out of solid colour mode so the upload succeeds. Fairy Studio now does this automatically before every star upload.
+
