@@ -123,11 +123,30 @@ const SNOWMAN = [
   '...WWWWWWWWW...',
 ];
 
-const CANE_SHAPE = ['..XXXX..', '.XXXXXX.', 'XXX..XXX', 'XX....XX', 'XX....XX', 'XX......', 'XX......', 'XX......', 'XX......', 'XX......', 'XX......', 'XX......', 'XX......', 'XX......', 'XX......', 'XX......', 'XX......', 'XX......'];
+const CANE_SHAPE = [
+  '...XXXXXX...',
+  '..XXXXXXXX..',
+  '.XXXXXXXXXX.',
+  'XXXX....XXXX',
+  'XXXX....XXXX',
+  'XXXX....XXXX',
+  'XXXX....XXXX',
+  'XXXX........',
+  'XXXX........',
+  'XXXX........',
+  'XXXX........',
+  'XXXX........',
+  'XXXX........',
+  'XXXX........',
+  'XXXX........',
+  'XXXX........',
+  'XXXX........',
+  '.XX.........',
+];
 
 function candyCane(shift: number): Uint8Array {
   const fr = blank();
-  const ox = 6, oy = 1;
+  const ox = 4, oy = 1;
   CANE_SHAPE.forEach((row, y) =>
     [...row].forEach((ch, x) => {
       if (ch === 'X') fr[at(ox + x, oy + y)] = Math.floor((x + y + shift) / 2) % 2 ? WHITE : R;
