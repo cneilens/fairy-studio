@@ -201,7 +201,7 @@ export function Preview(p: { frames: ArrayLike<number>[]; width: number; height:
     const t = setInterval(() => {
       i++;
       draw();
-    }, 1000 / Math.max(1, p.fps));
+    }, 1000 / Math.max(0.1, p.fps));
     return () => clearInterval(t);
   }, [p.frames, p.width, p.height, p.fps]);
   return <canvas ref={ref} class={`preview ${p.class ?? ''}`} />;
@@ -278,7 +278,7 @@ export function TreePreview(p: { frames: ArrayLike<number>[]; tree: TreeLayout; 
     const timer = setInterval(() => {
       i++;
       draw();
-    }, 1000 / Math.max(1, p.fps));
+    }, 1000 / Math.max(0.1, p.fps));
     return () => clearInterval(timer);
   }, [p.frames, p.tree, p.fps]);
   return <canvas ref={ref} class={`preview tree ${p.class ?? ''}`} />;

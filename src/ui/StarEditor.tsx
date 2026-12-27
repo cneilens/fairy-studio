@@ -287,10 +287,18 @@ export function StarEditor() {
         </div>
         <div class="side">
           <ColourPicker value={colour} onChange={setColour} />
-          <Slider label="Speed (frames per second)" value={s.fps} min={1} max={25} onInput={changeSpeed} />
+          <Slider
+            label="Frame duration"
+            value={Math.min(3.8, Math.max(0.2, Math.round((10 / Math.max(0.1, s.fps))) / 10))}
+            min={0.2}
+            max={3.8}
+            step={0.1}
+            suffix="s"
+            onInput={(sec) => changeSpeed(1 / Math.max(0.2, sec))}
+          />
           {s.frames.length > 1 && (
             <small class="hint">
-              The light plays {lightFps.toFixed(1)} frames/s. Sending takes about {Math.ceil(uploadSeconds(s.frames.length, strandCount))} s
+              The light plays {(1 / Math.max(0.1, lightFps)).toFixed(2)}s per frame. Sending takes about {Math.ceil(uploadSeconds(s.frames.length, strandCount))} s
               {onLight ? '; the speed changes on the light straight away.' : '.'}
             </small>
           )}

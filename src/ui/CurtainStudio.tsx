@@ -396,7 +396,15 @@ export function CurtainStudio() {
               <Timeline />
               <div class="row wrap">
                 <button onClick={() => setPlaying(!playing)}>{playing ? '■ Stop preview' : '▶ Preview animation'}</button>
-                <Slider label="Frames per second" value={s.fps} min={1} max={30} onInput={(v) => editor.set((x) => ({ ...x, fps: v }))} />
+                <Slider
+                  label="Frame duration"
+                  value={Math.min(3.8, Math.max(0.2, Math.round((10 / Math.max(0.1, s.fps))) / 10))}
+                  min={0.2}
+                  max={3.8}
+                  step={0.1}
+                  suffix="s"
+                  onInput={(sec) => editor.set((x) => ({ ...x, fps: 1 / Math.max(0.2, sec) }))}
+                />
                 <Toggle label="Show previous frame faintly" checked={onion} onChange={setOnion} />
               </div>
             </Card>

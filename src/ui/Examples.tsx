@@ -47,7 +47,13 @@ export function CurtainExamples(p: { openCurtain: () => void }) {
   useStore(packetTiming);
   const [theme, setTheme] = useState<Filter>('christmas');
   const [filter, setFilter] = useState<'all' | 'still' | 'store' | 'stream'>('all');
+  const [speed, setSpeed] = useState(40);
   const act = useAction();
+  const fpsOf = (fps: number) => storedFps(storedSpeedFor((fps * speed) / 100));
+  const fmtSec = (fps: number) => {
+    const sec = 1 / Math.max(0.1, fps);
+    return sec >= 0.95 ? `${sec.toFixed(1)}s/frame` : `${sec.toFixed(2)}s/frame`;
+  };
   const built = useMemo(
     () => CURTAIN_EXAMPLES.map((e) => ({ ...e, built: e.frames().map((f) => fitFrame(f, ART_W, ART_H, s.width, s.height)) })),
     [s.width, s.height],
@@ -101,6 +107,7 @@ export function CurtainExamples(p: { openCurtain: () => void }) {
           </button>
         ))}
       </div>
+      <Slider label="Animation speed" value={speed} min={10} max={150} step={5} suffix="%" onInput={setSpeed} />
       {act.view}
       <div class="library examples">
         {built
@@ -114,20 +121,21 @@ export function CurtainExamples(p: { openCurtain: () => void }) {
           })
           .map((e) => {
             const liveOnly = e.animated && e.built.length > maxFrames;
-            const streamFps = e.animated ? liveFps(e.built, e.fps, d?.name) : e.fps;
+            const targetFps = e.animated ? fpsOf(e.fps) : e.fps;
+            const streamFps = e.animated ? liveFps(e.built, targetFps, d?.name) : e.fps;
             return (
               <div class="design">
-                <Preview frames={e.built} width={s.width} height={s.height} fps={liveOnly ? streamFps : e.fps} />
+                <Preview frames={e.built} width={s.width} height={s.height} fps={liveOnly ? streamFps : targetFps} />
                 <b>{e.name}</b>
                 <small>
                   {THEMES[e.theme]} ·{' '}
-                  {e.animated ? `${e.built.length} frames · ~${streamFps.toFixed(1)}/s${liveOnly ? ' · live only' : ''}` : 'still'}
+                  {e.animated ? `${e.built.length} frames · ${fmtSec(liveOnly ? streamFps : targetFps)}${liveOnly ? ' · live only' : ''}` : 'still'}
                 </small>
                 <div class="row wrap">
                   <button
                     class="small"
                     onClick={() => {
-                      loadFrames(e.built, { fps: e.fps, name: e.name });
+                      loadFrames(e.built, { fps: targetFps, name: e.name });
                       p.openCurtain();
                     }}
                   >
@@ -138,13 +146,13 @@ export function CurtainExamples(p: { openCurtain: () => void }) {
                       class="small"
                       disabled={!d || act.busy}
                       title={liveOnly ? 'Long animation: streams live from Chrome while this tab stays open' : 'Stream live from Chrome'}
-                      onClick={() => send(e.built, e.fps, true)}
+                      onClick={() => send(e.built, targetFps, true)}
                     >
                       {liveOnly ? '▶ Play live' : '▶ Play'}
                     </button>
                   )}
                   {!liveOnly && (
-                    <button class="small" disabled={!d || act.busy} title="Store on the curtain" onClick={() => send(e.built, e.fps, false)}>
+                    <button class="small" disabled={!d || act.busy} title="Store on the curtain" onClick={() => send(e.built, targetFps, false)}>
                       ⬆ Upload
                     </button>
                   )}
@@ -170,7 +178,7 @@ export function StarExamples(p: { onEdit?: () => void }) {
   const [theme, setTheme] = useState<Filter>('christmas');
   const [kind, setKind] = useState('all');
   const [saved, setSaved] = useState('');
-  const [speed, setSpeed] = useState(100);
+  const [speed, setSpeed] = useState(40);
   const act = useAction();
   const brightness = prof?.brightness ?? 80;
   // The light plays stored animations at exact speeds in fixed steps, so the preview shows the speed it will really use.
@@ -194,7 +202,7 @@ export function StarExamples(p: { onEdit?: () => void }) {
   return (
     <Card title="Example star patterns">
       <ThemeFilter value={theme} onChange={setTheme} kind={kind} setKind={setKind} />
-      <Slider label="Animation speed" value={speed} min={25} max={300} step={25} suffix="%" onInput={changeSpeed} />
+      <Slider label="Animation speed" value={speed} min={10} max={150} step={5} suffix="%" onInput={changeSpeed} />
       {act.view}
       <div class="library examples">
         {built
@@ -204,7 +212,7 @@ export function StarExamples(p: { onEdit?: () => void }) {
               <TreePreview frames={e.built} tree={tree} fps={fpsOf(e.fps)} />
               <b>{e.name}</b>
               <small>
-                {THEMES[e.theme]} · {e.animated ? `${e.built.length} frames · ${fpsOf(e.fps).toFixed(1)}/s` : 'still'}
+                {THEMES[e.theme]} · {e.animated ? `${e.built.length} frames · ${(1 / Math.max(0.1, fpsOf(e.fps))).toFixed(1)}s/frame` : 'still'}
                 {onLight === `example:${e.id}` && ' · on the light'}
               </small>
               <div class="row wrap">
